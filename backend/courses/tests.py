@@ -288,3 +288,79 @@ class DemoEnrolmentAPITests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["studentId"], self.DEMO_STUDENT_ID)
+
+
+# =========================================================
+# DEMO STUDENT SWITCH (dev and QA only)
+# =========================================================
+
+import io  # noqa: E402
+
+from django.conf import settings  # noqa: E402
+from django.contrib.auth import get_user_model  # noqa: E402
+from django.core.management import CommandError, call_command  # noqa: E402
+from django.test import override_settings  # noqa: E402
+
+from .management.commands.seed_demo_students import (  # noqa: E402
+    SHARED_COURSES,
+    STUDENTS,
+    email_for,
+    student_id_for,
+)
+
+ARAV_ID = student_id_for(email_for("Aarav", "Sharma"))
+NEHA_ID = student_id_for(email_for("Neha", "Joshi"))
+
+
+@override_settings(DEMO_STUDENT_SWITCH=True)
+class DemoStudentSwitchTests(APITestCase):
+    def setUp(self):
+        for title in SHARED_COURSES:
+            make_course(title=title)
+        call_command("seed_demo_students", stdout=io.StringIO())
+
+    def test_seed_creates_every_student_plus_the_default(self):
+        users = get_user_model().objects.filter(groups__name="Demo students")
+        self.assertEqual(users.count(), len(STUDENTS) + 1)
+        self.assertTrue(users.filter(username=settings.DEMO_STUDENT_ID).exists())
+
+    def test_seed_enrols_only_the_enrolled_students(self):
+        self.assertEqual(Enrolment.objects.filter(student_id=ARAV_ID).count(), len(SHARED_COURSES))
+        self.assertFalse(Enrolment.objects.filter(student_id=NEHA_ID).exists())
+
+    def test_seed_is_idempotent(self):
+        call_command("seed_demo_students", stdout=io.StringIO())
+        self.assertEqual(Enrolment.objects.filter(student_id=ARAV_ID).count(), len(SHARED_COURSES))
+
+    def test_header_switches_the_student(self):
+        response = self.client.get("/api/enrolments/", HTTP_X_DEMO_STUDENT=ARAV_ID)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        rows = response.data["results"] if isinstance(response.data, dict) else response.data
+        self.assertEqual({r["studentId"] for r in rows}, {ARAV_ID})
+
+    def test_unknown_header_falls_back_to_the_default(self):
+        response = self.client.get("/api/demo-students/", HTTP_X_DEMO_STUDENT="not-a-demo-student")
+        self.assertEqual(response.data["current"], settings.DEMO_STUDENT_ID)
+
+    def test_lists_demo_students(self):
+        response = self.client.get("/api/demo-students/", HTTP_X_DEMO_STUDENT=ARAV_ID)
+        self.assertEqual(response.data["current"], ARAV_ID)
+        self.assertEqual(len(response.data["students"]), len(STUDENTS) + 1)
+
+
+@override_settings(DEMO_STUDENT_SWITCH=False)
+class DemoStudentSwitchOffTests(APITestCase):
+    """Production: the header is ignored and nothing is exposed."""
+
+    def test_header_is_ignored(self):
+        Enrolment.objects.create(student_id=settings.DEMO_STUDENT_ID, course=make_course())
+        response = self.client.get("/api/enrolments/", HTTP_X_DEMO_STUDENT=ARAV_ID)
+        rows = response.data["results"] if isinstance(response.data, dict) else response.data
+        self.assertEqual({r["studentId"] for r in rows}, {settings.DEMO_STUDENT_ID})
+
+    def test_list_is_hidden(self):
+        self.assertEqual(self.client.get("/api/demo-students/").status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_seed_refuses_to_run(self):
+        with self.assertRaises(CommandError):
+            call_command("seed_demo_students")

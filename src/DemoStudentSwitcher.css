@@ -1,0 +1,77 @@
+.demo-switcher {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 9999;
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  color: #172033;
+}
+
+.demo-switcher__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px dashed #f59e0b;
+  border-radius: 999px;
+  background: #fffbeb;
+  box-shadow: 0 4px 14px rgba(23, 32, 51, 0.12);
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.demo-switcher__label {
+  color: #b45309;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.demo-switcher__name {
+  font-weight: 600;
+}
+
+.demo-switcher__menu {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 6px;
+  width: 280px;
+  max-height: 60vh;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #dce8fa;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(23, 32, 51, 0.18);
+}
+
+.demo-switcher__option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.demo-switcher__option:hover,
+.demo-switcher__option:focus-visible {
+  background: #f4f7fb;
+}
+
+.demo-switcher__option[aria-selected="true"] {
+  background: #eff6ff;
+}
+
+.demo-switcher__email {
+  color: #8490a3;
+  font-size: 12px;
+}
