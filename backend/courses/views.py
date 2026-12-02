@@ -10,6 +10,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet
 
+from .demo_students import current_student_id, demo_students
 from .models import (
     Assignment,
     AssignmentSubmission,
@@ -66,7 +67,7 @@ class EnrolmentViewSet(ListModelMixin, GenericViewSet):
 
     def get_queryset(self):
         return Enrolment.objects.filter(
-            student_id=settings.DEMO_STUDENT_ID
+            student_id=current_student_id(self.request)
         ).select_related("course")
 
     # -----------------------------------------------------
@@ -184,7 +185,7 @@ class EnrolmentViewSet(ListModelMixin, GenericViewSet):
             with transaction.atomic():
                 enrolment, created = (
                     Enrolment.objects.get_or_create(
-                        student_id=settings.DEMO_STUDENT_ID,
+                        student_id=current_student_id(self.request),
                         course_id=course_id,
                         defaults={
                             "status": "not_started",
@@ -195,7 +196,7 @@ class EnrolmentViewSet(ListModelMixin, GenericViewSet):
 
         except IntegrityError:
             existing = Enrolment.objects.filter(
-                student_id=settings.DEMO_STUDENT_ID,
+                student_id=current_student_id(self.request),
                 course_id=course_id,
             ).first()
 
@@ -265,7 +266,7 @@ class AssignmentViewSet(ListModelMixin, GenericViewSet):
     def get_serializer_context(self):
         context = super().get_serializer_context()
 
-        context["student_id"] = settings.DEMO_STUDENT_ID
+        context["student_id"] = current_student_id(self.request)
 
         return context
 
@@ -293,7 +294,7 @@ class AssignmentSubmissionViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = AssignmentSubmission.objects.filter(
-            student_id=settings.DEMO_STUDENT_ID
+            student_id=current_student_id(self.request)
         ).select_related("assignment")
 
         assignment_id = self.request.query_params.get(
@@ -342,7 +343,7 @@ class AssignmentSubmissionViewSet(viewsets.ModelViewSet):
 
         # 3. Check student enrolment.
         if not Enrolment.objects.filter(
-            student_id=settings.DEMO_STUDENT_ID,
+            student_id=current_student_id(self.request),
             course_id=assignment.course_id,
         ).exists():
 
@@ -424,14 +425,14 @@ class AssignmentSubmissionViewSet(viewsets.ModelViewSet):
         # 7. Remove empty placeholder submissions.
         AssignmentSubmission.objects.filter(
             assignment=assignment,
-            student_id=settings.DEMO_STUDENT_ID,
+            student_id=current_student_id(self.request),
             file="",
         ).delete()
 
         # 8. Prevent duplicate submissions.
         existing = AssignmentSubmission.objects.filter(
             assignment=assignment,
-            student_id=settings.DEMO_STUDENT_ID,
+            student_id=current_student_id(self.request),
         ).exclude(file="").first()
 
         if existing:
@@ -446,7 +447,7 @@ class AssignmentSubmissionViewSet(viewsets.ModelViewSet):
 
                 record = AssignmentSubmission.objects.create(
                     assignment=assignment,
-                    student_id=settings.DEMO_STUDENT_ID,
+                    student_id=current_student_id(self.request),
                     file=uploaded_file,
                     status="under_review",
                     score=None,
@@ -459,7 +460,7 @@ class AssignmentSubmissionViewSet(viewsets.ModelViewSet):
             # at the same time. Return the existing record.
             existing = AssignmentSubmission.objects.filter(
                 assignment=assignment,
-                student_id=settings.DEMO_STUDENT_ID,
+                student_id=current_student_id(self.request),
             ).exclude(file="").first()
 
             if existing:
@@ -518,7 +519,7 @@ class CourseQuizViewSet(ListModelMixin, GenericViewSet):
     def get_serializer_context(self):
         context = super().get_serializer_context()
 
-        context["student_id"] = settings.DEMO_STUDENT_ID
+        context["student_id"] = current_student_id(self.request)
 
         return context
 
@@ -577,7 +578,7 @@ class QuizAttemptViewSet(viewsets.GenericViewSet):
         # Check remaining attempts.
         used = QuizAttempt.objects.filter(
             quiz=quiz,
-            student_id=settings.DEMO_STUDENT_ID,
+            student_id=current_student_id(self.request),
         ).count()
 
         if used >= quiz.attempts_allowed:
@@ -589,7 +590,7 @@ class QuizAttemptViewSet(viewsets.GenericViewSet):
         # Save quiz attempt.
         attempt = QuizAttempt.objects.create(
             quiz=quiz,
-            student_id=settings.DEMO_STUDENT_ID,
+            student_id=current_student_id(self.request),
             score=score_value,
         )
 
@@ -597,7 +598,7 @@ class QuizAttemptViewSet(viewsets.GenericViewSet):
         previous_best = (
             QuizAttempt.objects.filter(
                 quiz=quiz,
-                student_id=settings.DEMO_STUDENT_ID,
+                student_id=current_student_id(self.request),
             )
             .exclude(pk=attempt.pk)
             .order_by("-score")
@@ -620,3 +621,31 @@ class QuizAttemptViewSet(viewsets.GenericViewSet):
             },
             status=status.HTTP_201_CREATED,
         )
+
+
+# =========================================================
+# DEMO STUDENTS - dev and QA only, until sign-in (TPIQ-23)
+# =========================================================
+
+class DemoStudentViewSet(ListModelMixin, GenericViewSet):
+    """Lists the seeded demo students; 404 when the switch is off."""
+
+    permission_classes = [AllowAny]
+    pagination_class = None
+
+    def list(self, request, *args, **kwargs):
+        if not settings.DEMO_STUDENT_SWITCH:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        current = current_student_id(request)
+        return Response({
+            "current": current,
+            "students": [
+                {
+                    "studentId": u.username,
+                    "name": u.get_full_name(),
+                    "email": u.email,
+                    "isDefault": u.username == settings.DEMO_STUDENT_ID,
+                }
+                for u in demo_students()
+            ],
+        })

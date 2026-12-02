@@ -20,6 +20,10 @@ DEMO_STUDENT_ID = os.environ.get(
     "DEMO_STUDENT_ID", "12e24043-258c-449b-b58b-5c6d4e0322c3"
 ).strip()
 
+# Dev and QA only: lets the browser pick one of the seeded demo students with an
+# X-Demo-Student header (see courses/demo_students.py). Never set in production.
+DEMO_STUDENT_SWITCH = os.environ.get("DEMO_STUDENT_SWITCH", "").strip().lower() in ("1", "true", "yes")
+
 
 # --------------------------------------------------
 # SECURITY SETTINGS
@@ -275,6 +279,11 @@ CORS_ALLOWED_ORIGINS = [
     ).split(",")
     if o.strip()
 ]
+
+# The demo student switch sends a custom header, which browsers preflight.
+from corsheaders.defaults import default_headers  # noqa: E402
+
+CORS_ALLOW_HEADERS = (*default_headers, "x-demo-student")
 
 
 # --------------------------------------------------
