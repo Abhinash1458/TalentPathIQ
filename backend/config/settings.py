@@ -313,3 +313,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # Uploaded course assignment files (use a persistent Railway volume in production).
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# Temporary demo switch until TPIQ-23 sign-in and TPIQ-40 role permissions land.
+# Keep disabled by default; enable only in a controlled trainer demo environment.
+DEMO_TRAINER_ENABLED = os.environ.get("DEMO_TRAINER_ENABLED", "false").lower() == "true"
