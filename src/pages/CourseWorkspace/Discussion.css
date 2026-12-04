@@ -222,3 +222,39 @@
   font-weight: 600;
   pointer-events: none;
 }
+
+
+.discussion-empty-enhanced {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 208px;
+  padding: 30px 20px;
+  color: #64748b;
+  text-align: center;
+}
+
+.discussion-empty-chat-icon {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 38px;
+  margin-bottom: 3px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #f1eaff, #c9b7f1);
+  color: #9b86c8;
+  transform: rotate(-8deg);
+}
+
+.discussion-empty-enhanced strong {
+  color: #14213a;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.discussion-empty-enhanced > span:last-child {
+  font-size: 13px;
+}
+

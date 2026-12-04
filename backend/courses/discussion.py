@@ -9,33 +9,35 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from .models import Course, Enrolment, DiscussionGroup, DiscussionGroupMember, DiscussionPost
+from .demo_students import current_student_id
 
 
-def _student():
-    return str(settings.DEMO_STUDENT_ID)
+def _student(request):
+    """Resolve the selected demo student for this request (QA switch only)."""
+    return str(current_student_id(request))
 
 
-def _is_trainer():
+def _is_trainer(request):
     return bool(getattr(settings, "DEMO_TRAINER_ENABLED", False))
 
 
-def _enrolled(course_id):
-    return Enrolment.objects.filter(student_id=_student(), course_id=course_id).exists()
+def _enrolled(course_id, request):
+    return Enrolment.objects.filter(student_id=_student(request), course_id=course_id).exists()
 
 
-def _group_member(group):
-    return DiscussionGroupMember.objects.filter(group=group, student_id=_student()).exists()
+def _group_member(group, request):
+    return DiscussionGroupMember.objects.filter(group=group, student_id=_student(request)).exists()
 
 
-def _group_data(group):
+def _group_data(group, request):
     return {"id": group.id, "courseId": group.course_id, "name": group.name,
             "description": group.description, "visibility": group.visibility,
-            "ownerId": group.owner_id, "isOwner": group.owner_id == _student(),
-            "isMember": _group_member(group), "memberCount": group.members.count(),
+            "ownerId": group.owner_id, "isOwner": group.owner_id == _student(request),
+            "isMember": _group_member(group, request), "memberCount": group.members.count(),
             "createdAt": group.created_at}
 
 
-def _post_data(post, include_replies=False):
+def _post_data(post, request, include_replies=False):
     if post.status == "removed":
         body = "This post was removed by a trainer."
     elif post.status == "deleted":
@@ -48,30 +50,30 @@ def _post_data(post, include_replies=False):
             "body": body, "pinned": post.pinned, "status": post.status,
             "edited": bool(post.edited_at), "createdAt": post.created_at,
             "editedAt": post.edited_at, "replyCount": post.replies.count(),
-            "isAuthor": post.author_id == _student(), "canModerate": _is_trainer(),
+            "isAuthor": post.author_id == _student(request), "canModerate": _is_trainer(request),
             "attachmentUrl": post.attachment.url if post.attachment else None,
             "attachmentName": post.attachment.name.rsplit("/", 1)[-1] if post.attachment else None}
     if include_replies:
-        data["replies"] = [_post_data(reply) for reply in post.replies.order_by("created_at")]
+        data["replies"] = [_post_data(reply, request) for reply in post.replies.order_by("created_at")]
     return data
 
 
-def _visible_group_queryset(course_id):
+def _visible_group_queryset(course_id, request):
     return DiscussionGroup.objects.filter(course_id=course_id).filter(
-        Q(visibility="open") | Q(members__student_id=_student())
+        Q(visibility="open") | Q(members__student_id=_student(request))
     ).distinct()
 
 
 @api_view(["GET", "POST"])
 @permission_classes([AllowAny])
 def discussion_groups(request, course_id):
-    if not _enrolled(course_id):
+    if not _enrolled(course_id, request):
         return Response({"detail": "Course enrolment required."}, status=403)
     if not Course.objects.filter(pk=course_id).exists():
         return Response({"detail": "Course not found."}, status=404)
     if request.method == "GET":
-        groups = _visible_group_queryset(course_id).order_by("name")
-        return Response({"results": [_group_data(g) for g in groups]})
+        groups = _visible_group_queryset(course_id, request).order_by("name")
+        return Response({"results": [_group_data(g, request) for g in groups]})
 
     name = str(request.data.get("name", "")).strip()
     description = str(request.data.get("description", "")).strip()
@@ -87,28 +89,30 @@ def discussion_groups(request, course_id):
     try:
         with transaction.atomic():
             group = DiscussionGroup.objects.create(course_id=course_id, name=name,
-                description=description, visibility=visibility, owner_id=_student())
-            DiscussionGroupMember.objects.create(group=group, student_id=_student(), role="owner")
+                description=description, visibility=visibility, owner_id=_student(request))
+            DiscussionGroupMember.objects.create(group=group, student_id=_student(request), role="owner")
     except IntegrityError:
         return Response({"detail": f'A group called "{name}" already exists in this course.'}, status=409)
-    return Response(_group_data(group), status=201)
+    return Response(_group_data(group, request), status=201)
 
 
 @api_view(["POST", "GET"])
 @permission_classes([AllowAny])
 def discussion_group_members(request, group_id):
     group = DiscussionGroup.objects.filter(pk=group_id).first()
-    if not group or not _enrolled(group.course_id):
+    if not group or not _enrolled(group.course_id, request):
         return Response({"detail": "Group not found."}, status=404 if not group else 403)
-    if not _group_member(group) and group.visibility == "invite_only":
+    if not _group_member(group, request) and group.visibility == "invite_only":
         return Response({"detail": "You are not a member of this invite-only group."}, status=403)
     if request.method == "GET":
         if request.query_params.get("available") == "1":
+            if group.owner_id != _student(request):
+                return Response({"detail": "Only the group owner can view invite candidates."}, status=403)
             existing_ids = group.members.values_list("student_id", flat=True)
             candidates = Enrolment.objects.filter(course_id=group.course_id).exclude(student_id__in=existing_ids).values_list("student_id", flat=True).distinct()
             return Response({"results": [{"studentId": student_id} for student_id in candidates]})
         return Response({"results": [{"studentId": m.student_id, "role": m.role, "joinedAt": m.joined_at} for m in group.members.all()]})
-    if group.owner_id != _student():
+    if group.owner_id != _student(request):
         return Response({"detail": "Only the group owner can invite members."}, status=403)
     student_ids = request.data.get("studentIds", [])
     if not isinstance(student_ids, list):
@@ -125,17 +129,17 @@ def discussion_group_members(request, group_id):
 @permission_classes([AllowAny])
 def discussion_group_membership(request, group_id, action):
     group = DiscussionGroup.objects.filter(pk=group_id).first()
-    if not group or not _enrolled(group.course_id):
+    if not group or not _enrolled(group.course_id, request):
         return Response({"detail": "Group not found."}, status=404 if not group else 403)
     if action == "join":
         if group.visibility != "open":
             return Response({"detail": "This group is invite-only."}, status=403)
-        DiscussionGroupMember.objects.get_or_create(group=group, student_id=_student())
-        return Response(_group_data(group))
+        DiscussionGroupMember.objects.get_or_create(group=group, student_id=_student(request))
+        return Response(_group_data(group, request))
     if action == "leave":
-        if group.owner_id == _student():
+        if group.owner_id == _student(request):
             return Response({"detail": "The owner cannot leave the group. Transfer ownership or delete it."}, status=409)
-        DiscussionGroupMember.objects.filter(group=group, student_id=_student()).delete()
+        DiscussionGroupMember.objects.filter(group=group, student_id=_student(request)).delete()
         return Response({"detail": "You left the group."})
     return Response(status=404)
 
@@ -144,9 +148,9 @@ def discussion_group_membership(request, group_id, action):
 @permission_classes([AllowAny])
 def discussion_group_detail(request, group_id):
     group = DiscussionGroup.objects.filter(pk=group_id).first()
-    if not group or not _enrolled(group.course_id):
+    if not group or not _enrolled(group.course_id, request):
         return Response({"detail": "Group not found."}, status=404 if not group else 403)
-    if group.owner_id != _student():
+    if group.owner_id != _student(request):
         return Response({"detail": "Only the group owner can manage this group."}, status=403)
     if request.method == "DELETE":
         group.delete()
@@ -160,21 +164,21 @@ def discussion_group_detail(request, group_id):
         return Response({"detail": f'A group called "{name}" already exists in this course.'}, status=409)
     group.name, group.description, group.visibility = name, description, visibility
     group.save(update_fields=["name", "description", "visibility"])
-    return Response(_group_data(group))
+    return Response(_group_data(group, request))
 
 
 @api_view(["GET", "POST"])
 @permission_classes([AllowAny])
 @parser_classes([MultiPartParser, FormParser, JSONParser])
 def discussion_posts(request, course_id):
-    if not _enrolled(course_id):
+    if not _enrolled(course_id, request):
         return Response({"detail": "Course enrolment required."}, status=403)
     channel = request.query_params.get("channel", "class") if request.method == "GET" else request.data.get("channel", "class")
     group = None
     if str(channel).startswith("group:"):
         try: group = DiscussionGroup.objects.get(pk=int(str(channel).split(":", 1)[1]), course_id=course_id)
         except (ValueError, DiscussionGroup.DoesNotExist): return Response({"detail": "Group not found."}, status=404)
-        if not _group_member(group): return Response({"detail": "Join this group to view its posts."}, status=403)
+        if not _group_member(group, request): return Response({"detail": "Join this group to view its posts."}, status=403)
     elif channel != "class":
         return Response({"detail": "Invalid channel."}, status=400)
     if request.method == "GET":
@@ -184,7 +188,7 @@ def discussion_posts(request, course_id):
             try: qs = qs.filter(id__lt=int(before))
             except ValueError: return Response({"detail": "Invalid before cursor."}, status=400)
         items = list(qs[:30])
-        return Response({"results": [_post_data(p, True) for p in items], "next": items[-1].id if len(items) == 30 else None})
+        return Response({"results": [_post_data(p, request, True) for p in items], "next": items[-1].id if len(items) == 30 else None})
     body = str(request.data.get("body", ""))
     parent_id = request.data.get("parentId")
     if not body.strip() and not request.FILES.get("attachment"):
@@ -202,21 +206,21 @@ def discussion_posts(request, course_id):
         if uploaded.size > 10 * 1024 * 1024:
             return Response({"detail": "Attachment must not exceed 10 MB."}, status=400)
     post = DiscussionPost.objects.create(course_id=course_id, group=group, parent=parent,
-        author_id=_student(), author_name="Student", body=body,
+        author_id=_student(request), author_name="Student", body=body,
         attachment=uploaded)
-    return Response(_post_data(post), status=201)
+    return Response(_post_data(post, request), status=201)
 
 
 @api_view(["PATCH", "DELETE", "POST"])
 @permission_classes([AllowAny])
 def discussion_post_detail(request, post_id, action=None):
     post = DiscussionPost.objects.filter(pk=post_id).select_related("group").first()
-    if not post or not _enrolled(post.course_id):
+    if not post or not _enrolled(post.course_id, request):
         return Response({"detail": "Post not found."}, status=404 if not post else 403)
-    if post.group_id and not _group_member(post.group):
+    if post.group_id and not _group_member(post.group, request):
         return Response({"detail": "Group membership required."}, status=403)
     if action in ("remove", "pin"):
-        if not _is_trainer(): return Response({"detail": "Trainer role required."}, status=403)
+        if not _is_trainer(request): return Response({"detail": "Trainer role required."}, status=403)
         if action == "remove":
             post.status, post.removed_by = "removed", "demo-trainer"
             post.pinned = False
@@ -226,15 +230,15 @@ def discussion_post_detail(request, post_id, action=None):
             post.pinned = not post.pinned
             post.pinned_at = timezone.now() if post.pinned else None
             post.save(update_fields=["pinned", "pinned_at"])
-        return Response(_post_data(post, True))
-    if post.author_id != _student():
+        return Response(_post_data(post, request, True))
+    if post.author_id != _student(request):
         return Response({"detail": "You can only manage your own posts."}, status=403)
     if request.method == "PATCH":
         body = str(request.data.get("body", ""))
         if not body.strip() or len(body) > 5000: return Response({"detail": "Post text is required and must be 5,000 characters or fewer."}, status=400)
         post.body, post.edited_at = body, timezone.now()
         post.save(update_fields=["body", "edited_at"])
-        return Response(_post_data(post, True))
+        return Response(_post_data(post, request, True))
     if request.method == "DELETE":
         if post.replies.exists():
             post.status = "deleted"
