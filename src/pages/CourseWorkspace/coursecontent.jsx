@@ -11,6 +11,7 @@ import {
 import "./coursecontent.css";
 import Submission from "./Submission.jsx";
 import Quiz from "./Quiz.jsx";
+import Discussion from "./Discussion.jsx";
 import "../../sidebar.css";
 import logoMark from "../../assets/talentpath-logo.png";
 import { getCourseSymbol, formatDate } from "../../utils/courseMeta.js";
@@ -81,7 +82,7 @@ function readCourseIdFromLocation() {
 }
 
 function readWorkspaceTabFromLocation() {
-  const match = window.location.hash.match(/^#course-content\/\d+\/(content|submission|quiz)\/?$/);
+  const match = window.location.hash.match(/^#course-content\/\d+\/(content|submission|quiz|discussion)\/?$/);
   return match?.[1] || "content";
 }
 
@@ -687,6 +688,12 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
               >
                 Quiz
               </button>
+              <button
+                className={activeTab === "discussion" ? "selected" : ""}
+                onClick={() => selectWorkspaceTab("discussion")}
+              >
+                Discussion
+              </button>
             </div>
 
             {/* CONTENT TAB */}
@@ -889,6 +896,9 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                 courseId={courseId}
                 apiBaseUrl={apiBaseUrl}
               />
+            )}
+            {activeTab === "discussion" && (
+              <Discussion courseId={courseId} apiBaseUrl={apiBaseUrl} />
             )}
             </>
             )}

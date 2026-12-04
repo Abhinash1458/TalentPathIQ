@@ -27,6 +27,7 @@ SHARED_COURSES = [
     "JavaScript Development",
     "Python Full Stack Development",
     "SQL Fundamentals",
+    "C Programming",
 ]
 
 # (first name, last name, enrolled in SHARED_COURSES?)

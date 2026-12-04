@@ -1,5 +1,6 @@
 
 from django.db import models
+from django.db.models.functions import Lower
 
 
 def default_assignment_file_types():
@@ -266,6 +267,60 @@ class QuizAttempt(models.Model):
 
     def __str__(self):
         return f"{self.quiz.title} - {self.score}/{self.quiz.question_count}"
+
+
+class DiscussionGroup(models.Model):
+    VISIBILITY_CHOICES = [("open", "Open"), ("invite_only", "Invite only")]
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="discussion_groups")
+    name = models.CharField(max_length=50)
+    description = models.CharField(max_length=200, blank=True, default="")
+    visibility = models.CharField(max_length=12, choices=VISIBILITY_CHOICES, default="open")
+    owner_id = models.CharField(max_length=36)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                Lower("name"), "course",
+                name="unique_course_discussion_group_name_ci",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.course_id}: {self.name}"
+
+
+class DiscussionGroupMember(models.Model):
+    ROLE_CHOICES = [("owner", "Owner"), ("member", "Member")]
+    group = models.ForeignKey(DiscussionGroup, on_delete=models.CASCADE, related_name="members")
+    student_id = models.CharField(max_length=36)
+    role = models.CharField(max_length=10, choices=ROLE_CHOICES, default="member")
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["group", "student_id"], name="unique_discussion_group_member")]
+
+
+class DiscussionPost(models.Model):
+    STATUS_CHOICES = [("active", "Active"), ("deleted", "Deleted"), ("removed", "Removed")]
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="discussion_posts")
+    group = models.ForeignKey(DiscussionGroup, on_delete=models.CASCADE, null=True, blank=True, related_name="posts")
+    parent = models.ForeignKey("self", on_delete=models.CASCADE, null=True, blank=True, related_name="replies")
+    author_id = models.CharField(max_length=36)
+    author_name = models.CharField(max_length=100, default="Student")
+    author_role = models.CharField(max_length=20, default="student")
+    body = models.TextField(max_length=5000)
+    attachment = models.FileField(upload_to="discussion/%Y/%m/", null=True, blank=True)
+    pinned = models.BooleanField(default=False)
+    pinned_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="active")
+    removed_by = models.CharField(max_length=36, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    edited_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-pinned", "-pinned_at", "-created_at", "-id"]
 
 
 class CourseRating(models.Model):

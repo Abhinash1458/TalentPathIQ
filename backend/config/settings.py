@@ -31,6 +31,12 @@ SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", DEV_SECRET_KEY)
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("1", "true", "yes")
 
+# The demo identity switch is strictly limited to DEBUG environments. Even if
+# DEMO_STUDENT_SWITCH is accidentally enabled in Railway production, it is ignored.
+DEMO_STUDENT_SWITCH = DEBUG and os.environ.get(
+    "DEMO_STUDENT_SWITCH", ""
+).strip().lower() in ("1", "true", "yes")
+
 ALLOWED_HOSTS = [
     h.strip()
     for h in os.environ.get(
@@ -276,6 +282,11 @@ CORS_ALLOWED_ORIGINS = [
     if o.strip()
 ]
 
+# The demo student switch sends a custom header, which browsers preflight.
+from corsheaders.defaults import default_headers  # noqa: E402
+
+CORS_ALLOW_HEADERS = (*default_headers, "x-demo-student")
+
 
 # --------------------------------------------------
 # DJANGO REST FRAMEWORK
@@ -304,3 +315,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # Uploaded course assignment files (use a persistent Railway volume in production).
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# Temporary demo switch until TPIQ-23 sign-in and TPIQ-40 role permissions land.
+# Keep disabled by default; enable only in a controlled trainer demo environment.
+DEMO_TRAINER_ENABLED = os.environ.get("DEMO_TRAINER_ENABLED", "false").lower() == "true"

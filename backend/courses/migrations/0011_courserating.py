@@ -2,7 +2,7 @@ from django.db import migrations, models
 import django.db.models.deletion
 
 class Migration(migrations.Migration):
-    dependencies = [('courses', '0007_alter_assignment_allowed_types_and_more')]
+    dependencies = [('courses', '0010_discussionpost_pin_ordering')]
     operations = [
         migrations.CreateModel(
             name='CourseRating',
