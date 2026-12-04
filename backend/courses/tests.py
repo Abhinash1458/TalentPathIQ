@@ -364,3 +364,124 @@ class DemoStudentSwitchOffTests(APITestCase):
     def test_seed_refuses_to_run(self):
         with self.assertRaises(CommandError):
             call_command("seed_demo_students")
+
+
+# =========================================================
+# DISCUSSION GROUP MULTI-USER ACCESS (TPIQ-59)
+# =========================================================
+
+from django.test import override_settings  # noqa: E402
+ANANYA_ID = student_id_for(email_for("Ananya", "Iyer"))
+
+
+@override_settings(DEMO_STUDENT_SWITCH=True)
+class DiscussionMultiUserAccessTests(APITestCase):
+    def setUp(self):
+        for title in SHARED_COURSES:
+            make_course(title=title)
+        self.course = Course.objects.get(title=SHARED_COURSES[0])
+        call_command("seed_demo_students", stdout=io.StringIO())
+        self.groups_url = f"/api/courses/{self.course.pk}/discussion/groups"
+        self.posts_url = f"/api/courses/{self.course.pk}/discussion/posts"
+
+    def as_student(self, student_id):
+        return {"HTTP_X_DEMO_STUDENT": student_id}
+
+    def create_group(self, name, visibility, student_id=ARAV_ID):
+        response = self.client.post(
+            self.groups_url,
+            {"name": name, "visibility": visibility},
+            format="json",
+            **self.as_student(student_id),
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        return response.data["id"]
+
+    def test_open_group_join_moves_member_into_my_groups_and_allows_posts(self):
+        group_id = self.create_group("Open QA Group", "open")
+
+        before = self.client.get(self.groups_url, **self.as_student(ANANYA_ID))
+        group = next(g for g in before.data["results"] if g["id"] == group_id)
+        self.assertFalse(group["isMember"])
+
+        join = self.client.post(
+            f"/api/discussion/groups/{group_id}/join",
+            {}, format="json", **self.as_student(ANANYA_ID),
+        )
+        self.assertEqual(join.status_code, status.HTTP_200_OK, join.data)
+        self.assertTrue(join.data["isMember"])
+
+        after = self.client.get(self.groups_url, **self.as_student(ANANYA_ID))
+        joined = next(g for g in after.data["results"] if g["id"] == group_id)
+        self.assertTrue(joined["isMember"])
+
+        created = self.client.post(
+            self.posts_url,
+            {"channel": f"group:{group_id}", "body": "Hello from Ananya"},
+            format="json", **self.as_student(ANANYA_ID),
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        self.assertEqual(created.data["authorId"], ANANYA_ID)
+
+    def test_invite_only_group_is_hidden_until_owner_invites_student(self):
+        group_id = self.create_group("Private QA Group", "invite_only")
+
+        listing = self.client.get(self.groups_url, **self.as_student(ANANYA_ID))
+        self.assertNotIn(group_id, [g["id"] for g in listing.data["results"]])
+
+        blocked_members = self.client.get(
+            f"/api/discussion/groups/{group_id}/members",
+            **self.as_student(ANANYA_ID),
+        )
+        self.assertEqual(blocked_members.status_code, status.HTTP_403_FORBIDDEN)
+
+        blocked_join = self.client.post(
+            f"/api/discussion/groups/{group_id}/join",
+            {}, format="json", **self.as_student(ANANYA_ID),
+        )
+        self.assertEqual(blocked_join.status_code, status.HTTP_403_FORBIDDEN)
+
+        blocked_posts = self.client.get(
+            self.posts_url, {"channel": f"group:{group_id}"},
+            **self.as_student(ANANYA_ID),
+        )
+        self.assertEqual(blocked_posts.status_code, status.HTTP_403_FORBIDDEN)
+
+        invited = self.client.post(
+            f"/api/discussion/groups/{group_id}/members",
+            {"studentIds": [ANANYA_ID]}, format="json",
+            **self.as_student(ARAV_ID),
+        )
+        self.assertEqual(invited.status_code, status.HTTP_200_OK, invited.data)
+        self.assertIn(ANANYA_ID, invited.data["added"])
+
+        after_invite = self.client.get(self.groups_url, **self.as_student(ANANYA_ID))
+        private_group = next(g for g in after_invite.data["results"] if g["id"] == group_id)
+        self.assertTrue(private_group["isMember"])
+
+        posted = self.client.post(
+            self.posts_url,
+            {"channel": f"group:{group_id}", "body": "Invited member can post"},
+            format="json", **self.as_student(ANANYA_ID),
+        )
+        self.assertEqual(posted.status_code, status.HTTP_201_CREATED, posted.data)
+
+    def test_non_enrolled_student_gets_403_for_discussions(self):
+        response = self.client.get(self.groups_url, **self.as_student(NEHA_ID))
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+        posts = self.client.get(self.posts_url, **self.as_student(NEHA_ID))
+        self.assertEqual(posts.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_group_owner_and_posts_are_scoped_to_selected_demo_student(self):
+        group_id = self.create_group("Owner Identity QA", "open", student_id=ARAV_ID)
+
+        as_ananya = self.client.get(self.groups_url, **self.as_student(ANANYA_ID))
+        group = next(g for g in as_ananya.data["results"] if g["id"] == group_id)
+        self.assertFalse(group["isOwner"])
+        self.assertFalse(group["isMember"])
+
+        as_aarav = self.client.get(self.groups_url, **self.as_student(ARAV_ID))
+        owner_group = next(g for g in as_aarav.data["results"] if g["id"] == group_id)
+        self.assertTrue(owner_group["isOwner"])
+        self.assertTrue(owner_group["isMember"])

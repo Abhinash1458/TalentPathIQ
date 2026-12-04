@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Settings as SettingsIcon } from "lucide-react";
+import { Settings as SettingsIcon, MessageCircle } from "lucide-react";
 import "./Discussion.css";
 
 export default function Discussion({ courseId, apiBaseUrl = "/api" }) {
@@ -28,6 +28,7 @@ export default function Discussion({ courseId, apiBaseUrl = "/api" }) {
   const [groupMembers, setGroupMembers] = useState([]);
   const [availableMembers, setAvailableMembers] = useState([]);
   const [selectedMembers, setSelectedMembers] = useState([]);
+
 
   const request = useCallback(async (path, options = {}) => {
     const response = await fetch(`${apiBaseUrl}${path}`, {
@@ -350,7 +351,11 @@ export default function Discussion({ courseId, apiBaseUrl = "/api" }) {
         )}
       </div>
       {error && <div className="discussion-error" role="alert">{error}</div>}
-      {loading ? <p className="discussion-empty">Loading discussion…</p> : posts.length === 0 ? <p className="discussion-empty">No posts yet. Start the conversation!</p> : posts.map((post) => <article className={`discussion-post ${post.status === "active" && post.pinned ? "pinned" : ""}`} key={post.id}>
+      {loading ? <p className="discussion-empty">Loading discussion…</p> : posts.length === 0 ? <div className="discussion-empty discussion-empty-enhanced">
+        <span className="discussion-empty-chat-icon"><MessageCircle size={29} strokeWidth={1.7} fill="#cbb7f0" aria-hidden="true" /></span>
+        <strong>No posts yet. Start the conversation!</strong>
+        <span>Ask a question about the course or share something useful.</span>
+      </div> : posts.map((post) => <article className={`discussion-post ${post.status === "active" && post.pinned ? "pinned" : ""}`} key={post.id}>
         <div className="discussion-post-top"><div className="discussion-avatar">{(post.authorName || "S").slice(0, 2).toUpperCase()}</div><div className="discussion-post-content"><div className="discussion-author"><strong>{post.authorName}</strong>{post.authorRole === "trainer" && <span className="discussion-trainer">Trainer</span>}<small>{new Date(post.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}{post.edited && " · edited"}</small></div>
           {post.pinned && <div className="discussion-pin">📌 Pinned</div>}
           {post.status === "active" && post.attachmentUrl && <a className="discussion-attachment-link" href={post.attachmentUrl} target="_blank" rel="noreferrer">📎 {post.attachmentName || "Open attachment"}</a>}
