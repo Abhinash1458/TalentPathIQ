@@ -290,77 +290,43 @@ class DemoEnrolmentAPITests(APITestCase):
         self.assertEqual(response.data["studentId"], self.DEMO_STUDENT_ID)
 
 
-# =========================================================
-# DEMO STUDENT SWITCH (dev and QA only)
-# =========================================================
-
-import io  # noqa: E402
-
-from django.conf import settings  # noqa: E402
-from django.contrib.auth import get_user_model  # noqa: E402
-from django.core.management import CommandError, call_command  # noqa: E402
-from django.test import override_settings  # noqa: E402
-
-from .management.commands.seed_demo_students import (  # noqa: E402
-    SHARED_COURSES,
-    STUDENTS,
-    email_for,
-    student_id_for,
-)
-
-ARAV_ID = student_id_for(email_for("Aarav", "Sharma"))
-NEHA_ID = student_id_for(email_for("Neha", "Joshi"))
+from django.test import override_settings
+from .models import CourseRating
 
 
-@override_settings(DEMO_STUDENT_SWITCH=True)
-class DemoStudentSwitchTests(APITestCase):
+@override_settings(DEMO_STUDENT_ID="demo-rating-student")
+class CourseRatingAPITests(APITestCase):
     def setUp(self):
-        for title in SHARED_COURSES:
-            make_course(title=title)
-        call_command("seed_demo_students", stdout=io.StringIO())
+        self.course = make_course()
+        Enrolment.objects.create(student_id="demo-rating-student", course=self.course)
+        self.url = reverse("course-rating", kwargs={"pk": self.course.pk})
 
-    def test_seed_creates_every_student_plus_the_default(self):
-        users = get_user_model().objects.filter(groups__name="Demo students")
-        self.assertEqual(users.count(), len(STUDENTS) + 1)
-        self.assertTrue(users.filter(username=settings.DEMO_STUDENT_ID).exists())
+    def test_enrolled_student_can_create_rating(self):
+        response = self.client.put(self.url, {"stars": 4, "comment": "Helpful course"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(CourseRating.objects.filter(course=self.course).count(), 1)
 
-    def test_seed_enrols_only_the_enrolled_students(self):
-        self.assertEqual(Enrolment.objects.filter(student_id=ARAV_ID).count(), len(SHARED_COURSES))
-        self.assertFalse(Enrolment.objects.filter(student_id=NEHA_ID).exists())
-
-    def test_seed_is_idempotent(self):
-        call_command("seed_demo_students", stdout=io.StringIO())
-        self.assertEqual(Enrolment.objects.filter(student_id=ARAV_ID).count(), len(SHARED_COURSES))
-
-    def test_header_switches_the_student(self):
-        response = self.client.get("/api/enrolments/", HTTP_X_DEMO_STUDENT=ARAV_ID)
+    def test_resubmitting_updates_existing_rating(self):
+        self.client.put(self.url, {"stars": 3, "comment": "First"}, format="json")
+        response = self.client.put(self.url, {"stars": 5, "comment": "Updated"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        rows = response.data["results"] if isinstance(response.data, dict) else response.data
-        self.assertEqual({r["studentId"] for r in rows}, {ARAV_ID})
+        self.assertEqual(CourseRating.objects.filter(course=self.course).count(), 1)
+        self.assertEqual(CourseRating.objects.get(course=self.course).stars, 5)
 
-    def test_unknown_header_falls_back_to_the_default(self):
-        response = self.client.get("/api/demo-students/", HTTP_X_DEMO_STUDENT="not-a-demo-student")
-        self.assertEqual(response.data["current"], settings.DEMO_STUDENT_ID)
+    def test_unenrolled_student_is_forbidden(self):
+        Enrolment.objects.all().delete()
+        response = self.client.put(self.url, {"stars": 5, "comment": ""}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_lists_demo_students(self):
-        response = self.client.get("/api/demo-students/", HTTP_X_DEMO_STUDENT=ARAV_ID)
-        self.assertEqual(response.data["current"], ARAV_ID)
-        self.assertEqual(len(response.data["students"]), len(STUDENTS) + 1)
+    def test_invalid_star_values_are_rejected(self):
+        for value in (0, 6, 2.5):
+            response = self.client.put(self.url, {"stars": value, "comment": ""}, format="json")
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_feedback_over_1000_characters_is_rejected(self):
+        response = self.client.put(self.url, {"stars": 4, "comment": "x" * 1001}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-@override_settings(DEMO_STUDENT_SWITCH=False)
-class DemoStudentSwitchOffTests(APITestCase):
-    """Production: the header is ignored and nothing is exposed."""
-
-    def test_header_is_ignored(self):
-        Enrolment.objects.create(student_id=settings.DEMO_STUDENT_ID, course=make_course())
-        response = self.client.get("/api/enrolments/", HTTP_X_DEMO_STUDENT=ARAV_ID)
-        rows = response.data["results"] if isinstance(response.data, dict) else response.data
-        self.assertEqual({r["studentId"] for r in rows}, {settings.DEMO_STUDENT_ID})
-
-    def test_list_is_hidden(self):
-        self.assertEqual(self.client.get("/api/demo-students/").status_code, status.HTTP_404_NOT_FOUND)
-
-    def test_seed_refuses_to_run(self):
-        with self.assertRaises(CommandError):
-            call_command("seed_demo_students")
+    def test_rating_get_returns_404_until_rated(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

@@ -90,3 +90,30 @@ class CourseQuizSerializer(serializers.ModelSerializer):
     def get_bestScore(self, obj):
         from django.db.models import Max
         return self._attempts(obj).aggregate(value=Max("score"))["value"]
+
+
+from .models import CourseRating
+
+class CourseRatingSerializer(serializers.ModelSerializer):
+    createdAt = serializers.DateTimeField(source="created_at", read_only=True)
+    updatedAt = serializers.DateTimeField(source="updated_at", read_only=True)
+    studentId = serializers.CharField(source="student_id", read_only=True)
+    edited = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CourseRating
+        fields = ["id", "stars", "comment", "createdAt", "updatedAt", "studentId", "edited"]
+        read_only_fields = ["id", "createdAt", "updatedAt", "studentId", "edited"]
+
+    def validate_stars(self, value):
+        if isinstance(value, bool) or value not in (1, 2, 3, 4, 5):
+            raise serializers.ValidationError("Choose a whole-number rating from 1 to 5.")
+        return value
+
+    def validate_comment(self, value):
+        if value is not None and len(value) > 1000:
+            raise serializers.ValidationError("Feedback must be 1000 characters or fewer.")
+        return value or ""
+
+    def get_edited(self, obj):
+        return obj.is_edited

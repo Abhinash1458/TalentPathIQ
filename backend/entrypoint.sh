@@ -51,12 +51,6 @@ if [ "${SEED_COURSES:-1}" = "1" ]; then
   python manage.py seed_courses
 fi
 
-# Dev and QA only: the demo students for multi-user testing (TPIQ-59/60/61).
-if [ "${SEED_DEMO_STUDENTS:-0}" = "1" ]; then
-  echo "[entrypoint] seeding demo students ..."
-  python manage.py seed_demo_students
-fi
-
 # Optional convenience superuser for /admin/ in local development.
 if [ -n "${DJANGO_SUPERUSER_USERNAME:-}" ] && [ -n "${DJANGO_SUPERUSER_PASSWORD:-}" ]; then
   echo "[entrypoint] ensuring superuser '${DJANGO_SUPERUSER_USERNAME}' ..."

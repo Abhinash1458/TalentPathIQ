@@ -7,6 +7,7 @@ from .models import (
     CourseQuiz,
     Enrolment,
     QuizAttempt,
+    CourseRating,
 )
 
 
@@ -93,3 +94,11 @@ class QuizAttemptAdmin(admin.ModelAdmin):
     @admin.display(description="Course", ordering="quiz__course__title")
     def course_name(self, obj):
         return obj.quiz.course.title
+
+
+@admin.register(CourseRating)
+class CourseRatingAdmin(admin.ModelAdmin):
+    list_display = ("course", "student_id", "stars", "created_at", "updated_at")
+    list_filter = ("stars", "course")
+    search_fields = ("course__title", "student_id", "comment")
+    readonly_fields = ("created_at", "updated_at")

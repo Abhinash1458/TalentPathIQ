@@ -1,28 +1,21 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
 
-/* =========================================
-   1. MY LEARNING PAGE
-   ========================================= */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+/* ===== MY LEARNING PAGE ===== */
 
 .my-learning-layout,
 .my-learning-layout * {
   box-sizing: border-box;
 }
 
-.my-learning-layout {
-  display: flex;
-  width: 100%;
+.my-learning-layout { display: flex; width: 100%;
   min-height: 100vh;
   overflow-x: hidden;
-  background: #f4f7fb;
-  color: #172033;
+  background: #f1f5f9;
+  color: #172b4d;
   font-family: "Inter", sans-serif;
 }
 
-/* =========================================
-   2. SIDEBAR
-   Appearance is handled by sidebar.css
-   ========================================= */
+/* ===== 2. SIDEBAR (position only — look is in src/sidebar.css) ===== */
 
 .my-learning-layout .ml-sidebar {
   position: fixed;
@@ -33,111 +26,100 @@
   height: 100vh;
 }
 
-/* =========================================
-   3. MAIN CONTENT
-   Reuse the main-content styles from App.css
-   ========================================= */
+/* ===== 3. MAIN CONTENT ===== */
 
-.my-learning-layout .ml-content {
-  flex: none;
+.ml-content {
+  flex: 1;
+  width: calc(100% - var(--tp-sidebar-width));
   min-width: 0;
+  min-height: 100vh;
+
+  margin-left: var(--tp-sidebar-width);
+  padding: 32px 38px 40px;
+
   overflow-x: hidden;
 }
 
-/* =========================================
-   4. SHARED COURSE HEADER
-   Matches Course catalogue page
-   ========================================= */
+/* BREADCRUMB */
 
-.my-learning-layout .breadcrumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 15px;
+.ml-breadcrumb {
+  margin-bottom: 19px;
+
   color: #8794a8;
-  font-family: "Inter", sans-serif;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.7px;
 }
 
-.my-learning-layout .breadcrumb .slash {
-  color: #c0c8d4;
-}
+/* BACK LINK */
 
-/* BACK TO TRAININGS BUTTON */
+.ml-back-link {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 0;
 
-.my-learning-layout .text-back {
-  padding: 10px;
-  margin: 0;
-  border: none;
+  border: 0;
   background: transparent;
+
   color: #0284c7;
   font-family: "Inter", sans-serif;
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.5;
   text-decoration: none;
+
   cursor: pointer;
 }
 
-.my-learning-layout .text-back:hover,
-.my-learning-layout .text-back:focus-visible {
+.ml-back-link:hover,
+.ml-back-link:focus-visible {
   color: #0369a1;
   text-decoration: none;
 }
 
-/* COURSES HEADING */
+/* HEADING */
 
-.my-learning-layout .page-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-  margin-bottom: 30px;
-}
+.ml-heading {
+  margin: 0 0 5px;
 
-.my-learning-layout .page-heading h1 {
-  margin: 0;
   color: #172033;
-  font-family: "Inter", sans-serif;
   font-size: 27px;
   font-weight: 700;
   letter-spacing: -0.7px;
+  line-height: 1.3;
 }
 
-/* COURSES DESCRIPTION */
+.ml-subtitle {
+  margin: 0 0 22px;
 
-.my-learning-layout .page-heading p {
-  margin-top: 8px;
-  margin-bottom: 0;
   color: #8490a3;
-  font-family: "Inter", sans-serif;
   font-size: 13px;
-  font-weight: 400;
   line-height: 1.6;
 }
 
-/* =========================================
-   5. COURSE TABS
-   ========================================= */
+/* ===== 4. TABS ===== */
 
 .ml-tabs {
   display: flex;
   align-items: center;
   gap: 20px;
+
   margin-bottom: 17px;
   border-bottom: 1px solid #dce5ef;
 }
 
 .ml-tab {
   position: relative;
+
   padding: 13px 16px;
+
   border: none;
   background: transparent;
+
   color: #526b8e;
   font-size: 14px;
   font-weight: 600;
+
   cursor: pointer;
   white-space: nowrap;
 }
@@ -152,9 +134,12 @@
   right: 0;
   bottom: -1px;
   left: 0;
+
   height: 3px;
+
   border-radius: 3px 3px 0 0;
   background: #2563eb;
+
   content: "";
 }
 
@@ -162,10 +147,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+
   min-width: 24px;
   height: 22px;
+
   margin-left: 8px;
   padding: 0 7px;
+
   border-radius: 20px;
   font-size: 12px;
 }
@@ -180,24 +168,27 @@
   color: #0757ed;
 }
 
-/* =========================================
-   6. SUMMARY CARDS
-   ========================================= */
+/* ===== 5. SUMMARY CARDS ===== */
 
 .ml-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
+
   margin-bottom: 17px;
 }
 
 .ml-stat-card {
   min-width: 0;
   min-height: 78px;
+
   padding: 13px 18px;
+
   border: 1px solid #dce5ef;
   border-radius: 11px;
+
   background: #fff;
+
   transition: box-shadow 0.2s ease;
 }
 
@@ -208,6 +199,7 @@
 .ml-stat-card span {
   display: block;
   margin-bottom: 5px;
+
   color: #526b8e;
   font-size: 11px;
   font-weight: 700;
@@ -221,14 +213,13 @@
   line-height: 1.1;
 }
 
-/* =========================================
-   7. SEARCH AND FILTERS
-   ========================================= */
+/* ===== 6. SEARCH & FILTERS ===== */
 
 .ml-toolbar {
   display: flex;
   align-items: center;
   gap: 9px;
+
   margin-bottom: 17px;
 }
 
@@ -237,12 +228,16 @@
   width: 290px;
   min-width: 160px;
   height: 38px;
+
   padding: 0 13px;
+
   border: 1px solid #dce5ef;
   border-radius: 8px;
   outline: none;
+
   background: #fff;
   color: #263b57;
+
   font-family: inherit;
   font-size: 13px;
 }
@@ -263,13 +258,17 @@
 .ml-filter-btn {
   height: 36px;
   padding: 0 14px;
+
   border: 1px solid #dce5ef;
   border-radius: 22px;
+
   background: #fff;
   color: #334155;
+
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -288,29 +287,34 @@
 .ml-sort {
   min-width: 155px;
   height: 38px;
+
   margin-left: auto;
   padding: 0 12px;
+
   border: 1px solid #dce5ef;
   border-radius: 8px;
   outline: none;
+
   background: #fff;
   color: #263b57;
+
   font-family: inherit;
   font-size: 12px;
   cursor: pointer;
 }
 
-/* =========================================
-   8. COURSE TABLE
-   ========================================= */
+/* ===== 7. COURSE TABLE ===== */
 
 .ml-course-list {
   width: 100%;
   max-width: 100%;
+
   overflow-x: auto;
   overflow-y: hidden;
+
   border: 1px solid #dce5ef;
   border-radius: 12px;
+
   background: #fff;
   box-shadow: 0 2px 8px rgba(25, 42, 70, 0.025);
 }
@@ -329,15 +333,19 @@
 
   align-items: center;
   column-gap: 16px;
+
   min-width: 900px;
   padding: 13px 18px;
 }
 
 .ml-course-header {
   min-height: 42px;
+
   border-bottom: 1px solid #dce5ef;
+
   background: #f8fafc;
   color: #526b8e;
+
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.6px;
@@ -345,7 +353,9 @@
 
 .ml-course-row {
   min-height: 75px;
+
   border-bottom: 1px solid #e2e8f0;
+
   background: #fff;
   transition: background 0.2s ease;
 }
@@ -358,17 +368,18 @@
   background: #fbfdff;
 }
 
-/* =========================================
-   9. COURSE ICONS
-   ========================================= */
+/* ===== 8. COURSE ICON ===== */
 
 .ml-course-icon {
   display: flex;
   align-items: center;
   justify-content: center;
+
   width: 46px;
   height: 46px;
+
   border-radius: 11px;
+
   font-size: 14px;
   font-weight: 700;
 }
@@ -393,12 +404,11 @@
   color: #4338ca;
 }
 
-/* =========================================
-   10. COURSE DETAILS
-   ========================================= */
+/* ===== 9. COURSE DETAILS ===== */
 
 .ml-course-meta {
   margin-bottom: 4px;
+
   color: #0757ed;
   font-size: 10px;
   font-weight: 700;
@@ -413,13 +423,12 @@
   line-height: 1.4;
 }
 
-/* =========================================
-   11. COURSE PROGRESS
-   ========================================= */
+/* ===== 10. PROGRESS ===== */
 
 .ml-progress-section strong {
   display: block;
   margin-bottom: 6px;
+
   color: #263b57;
   font-size: 13px;
   font-weight: 700;
@@ -428,7 +437,9 @@
 .ml-progress-track {
   width: 100%;
   height: 7px;
+
   overflow: hidden;
+
   border-radius: 20px;
   background: #e2e8f0;
 }
@@ -436,26 +447,24 @@
 .ml-progress-fill {
   height: 100%;
   border-radius: 20px;
-  background: linear-gradient(
-    90deg,
-    #2563eb,
-    #06b6d4
-  );
+
+  background: linear-gradient(90deg, #2563eb, #06b6d4);
 }
 
 .ml-progress-fill.completed-fill {
   background: #10b981;
 }
 
-/* =========================================
-   12. COURSE STATUS
-   ========================================= */
+/* ===== 11. STATUS ===== */
 
 .ml-status {
   display: inline-flex;
   align-items: center;
+
   padding: 5px 10px;
+
   border-radius: 20px;
+
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
@@ -476,9 +485,7 @@
   color: #047857;
 }
 
-/* =========================================
-   13. LAST ACTIVITY
-   ========================================= */
+/* ===== 12. LAST ACTIVITY ===== */
 
 .ml-activity {
   color: #263b57;
@@ -489,13 +496,12 @@
 .ml-activity small {
   display: block;
   margin-top: 3px;
+
   color: #7186a3;
   font-size: 10px;
 }
 
-/* =========================================
-   14. ACTION BUTTONS
-   ========================================= */
+/* ===== 13. ACTION BUTTONS ===== */
 
 .ml-action-cell {
   display: flex;
@@ -505,17 +511,19 @@
 .ml-action-btn {
   min-width: 125px;
   height: 42px;
+
   padding: 0 14px;
+
   border-radius: 8px;
+
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
+
   cursor: pointer;
   transition: all 0.2s ease;
 }
-
-/* RESUME BUTTON */
 
 .ml-primary-btn {
   border: 1px solid #2563eb;
@@ -527,8 +535,6 @@
   background: #1d4ed8;
 }
 
-/* START BUTTON */
-
 .ml-outline-btn {
   border: 1px solid #bfdbfe;
   background: #fff;
@@ -538,8 +544,6 @@
 .ml-outline-btn:hover {
   background: #eff6ff;
 }
-
-/* REVIEW BUTTON */
 
 .ml-review-btn {
   border: 1px solid #dce5ef;
@@ -551,14 +555,14 @@
   background: #f8fafc;
 }
 
-/* =========================================
-   15. EMPTY STATES
-   ========================================= */
+/* ===== 14. EMPTY STATES ===== */
 
 .ml-empty-state {
   padding: 48px 20px;
+
   border: 1px solid #dce5ef;
   border-radius: 12px;
+
   background: #fff;
   color: #64748b;
   text-align: center;
@@ -575,33 +579,28 @@
   font-size: 14px;
 }
 
-.ml-empty-state[role="alert"] {
-  margin-top: 18px;
-  padding: 22px;
-  border: 1px solid #fecaca;
-  border-radius: 12px;
-  background: #fff7f7;
-  color: #7f1d1d;
-}
-
-/* =========================================
-   16. TOAST NOTIFICATION
-   ========================================= */
+/* ===== 15. TOAST ===== */
 
 .ml-toast {
   position: fixed;
   top: 24px;
   right: 24px;
   z-index: 99999;
+
   display: flex;
   align-items: center;
   gap: 10px;
+
   max-width: calc(100vw - 32px);
   padding: 15px 20px;
+
   border-radius: 10px;
+
   background: #101c35;
   color: #fff;
+
   box-shadow: 0 8px 25px rgba(15, 23, 42, 0.2);
+
   font-size: 14px;
   font-weight: 600;
 }
@@ -611,16 +610,15 @@
   font-size: 18px;
 }
 
-/* =========================================
-   17. TABLET RESPONSIVE
-   ========================================= */
+/* ===== 16. TABLET RESPONSIVE ===== */
 
 @media (max-width: 1100px) {
+  .ml-content {
+    padding: 28px 25px;
+  }
+
   .ml-stats {
-    grid-template-columns: repeat(
-      2,
-      minmax(0, 1fr)
-    );
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .ml-toolbar {
@@ -641,40 +639,38 @@
   }
 }
 
-/* =========================================
-   18. MOBILE RESPONSIVE
-   ========================================= */
+/* ===== 17. MOBILE RESPONSIVE ===== */
 
 @media (max-width: 760px) {
   .my-learning-layout {
     display: block;
   }
 
-  .my-learning-layout .ml-sidebar {
+  .ml-sidebar {
     position: fixed;
     top: 0;
     bottom: 0;
     left: -280px;
     z-index: 30;
+
     height: 100vh;
     min-height: 100vh;
+
     transition: left 0.25s ease;
   }
 
-  .my-learning-layout .ml-sidebar.open {
+  .ml-sidebar.open {
     left: 0;
   }
 
-  .my-learning-layout .ml-content {
+  .ml-content {
     width: 100%;
     margin-left: 0;
+    padding: 22px 17px 35px;
   }
 
   .ml-stats {
-    grid-template-columns: repeat(
-      2,
-      minmax(0, 1fr)
-    );
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
 
@@ -709,11 +705,17 @@
   }
 }
 
-/* =========================================
-   19. SMALL MOBILE RESPONSIVE
-   ========================================= */
+/* ===== 18. SMALL MOBILE ===== */
 
 @media (max-width: 420px) {
+  .ml-heading {
+    font-size: 23px;
+  }
+
+  .ml-subtitle {
+    font-size: 13px;
+  }
+
   .ml-stats {
     grid-template-columns: 1fr;
   }
@@ -738,22 +740,18 @@
   }
 }
 
-/* =========================================
-   20. ACCESSIBILITY
-   ========================================= */
+/* ===== 19. ACCESSIBILITY ===== */
 
 .ml-tab:focus-visible,
 .ml-filter-btn:focus-visible,
 .ml-action-btn:focus-visible,
-.ml-nav-item:focus-visible,
-.my-learning-layout .text-back:focus-visible {
+.ml-back-link:focus-visible,
+.ml-nav-item:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 3px;
 }
 
-/* =========================================
-   21. SCROLLBARS
-   ========================================= */
+/* ===== 20. SCROLLBARS ===== */
 
 .ml-sidebar::-webkit-scrollbar,
 .ml-course-list::-webkit-scrollbar {
@@ -778,3 +776,6 @@
 .ml-course-list::-webkit-scrollbar-thumb:hover {
   background: #64748b;
 }
+
+.ml-empty-state[role="alert"] { margin-top: 18px; padding: 22px; border: 1px solid #fecaca; border-radius: 12px; background: #fff7f7; color: #7f1d1d; }
+@media (max-width: 900px) { .ml-content { width: 100%; margin-left: 0; } .my-learning-layout .ml-sidebar { transform: translateX(-100%); } }

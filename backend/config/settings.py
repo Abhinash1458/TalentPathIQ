@@ -20,10 +20,6 @@ DEMO_STUDENT_ID = os.environ.get(
     "DEMO_STUDENT_ID", "12e24043-258c-449b-b58b-5c6d4e0322c3"
 ).strip()
 
-# Dev and QA only: lets the browser pick one of the seeded demo students with an
-# X-Demo-Student header (see courses/demo_students.py). Never set in production.
-DEMO_STUDENT_SWITCH = os.environ.get("DEMO_STUDENT_SWITCH", "").strip().lower() in ("1", "true", "yes")
-
 
 # --------------------------------------------------
 # SECURITY SETTINGS
@@ -280,11 +276,6 @@ CORS_ALLOWED_ORIGINS = [
     if o.strip()
 ]
 
-# The demo student switch sends a custom header, which browsers preflight.
-from corsheaders.defaults import default_headers  # noqa: E402
-
-CORS_ALLOW_HEADERS = (*default_headers, "x-demo-student")
-
 
 # --------------------------------------------------
 # DJANGO REST FRAMEWORK
@@ -313,7 +304,3 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # Uploaded course assignment files (use a persistent Railway volume in production).
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
-
-# Temporary demo switch until TPIQ-23 sign-in and TPIQ-40 role permissions land.
-# Keep disabled by default; enable only in a controlled trainer demo environment.
-DEMO_TRAINER_ENABLED = os.environ.get("DEMO_TRAINER_ENABLED", "false").lower() == "true"
