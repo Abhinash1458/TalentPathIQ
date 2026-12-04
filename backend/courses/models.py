@@ -321,3 +321,24 @@ class DiscussionPost(models.Model):
 
     class Meta:
         ordering = ["-pinned", "-pinned_at", "-created_at", "-id"]
+
+
+class CourseRating(models.Model):
+    """One editable course rating per demo/current student and course."""
+    student_id = models.CharField(max_length=36)
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="ratings")
+    stars = models.PositiveSmallIntegerField()
+    comment = models.CharField(max_length=1000, blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    is_edited = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-updated_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["student_id", "course"], name="unique_student_course_rating"),
+            models.CheckConstraint(condition=models.Q(stars__gte=1, stars__lte=5), name="course_rating_stars_1_to_5"),
+        ]
+
+    def __str__(self):
+        return f"{self.course.title}: {self.stars}/5 ({self.student_id})"

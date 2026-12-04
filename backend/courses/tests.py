@@ -485,3 +485,50 @@ class DiscussionMultiUserAccessTests(APITestCase):
         owner_group = next(g for g in as_aarav.data["results"] if g["id"] == group_id)
         self.assertTrue(owner_group["isOwner"])
         self.assertTrue(owner_group["isMember"])
+
+
+# =========================================================
+# COURSE RATINGS (TPIQ-61)
+# =========================================================
+
+from django.test import override_settings  # noqa: E402
+
+from .models import CourseRating  # noqa: E402
+
+
+@override_settings(DEMO_STUDENT_ID="demo-rating-student")
+class CourseRatingAPITests(APITestCase):
+    def setUp(self):
+        self.course = make_course()
+        Enrolment.objects.create(student_id="demo-rating-student", course=self.course)
+        self.url = reverse("course-rating", kwargs={"pk": self.course.pk})
+
+    def test_enrolled_student_can_create_rating(self):
+        response = self.client.put(self.url, {"stars": 4, "comment": "Helpful course"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(CourseRating.objects.filter(course=self.course).count(), 1)
+
+    def test_resubmitting_updates_existing_rating(self):
+        self.client.put(self.url, {"stars": 3, "comment": "First"}, format="json")
+        response = self.client.put(self.url, {"stars": 5, "comment": "Updated"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(CourseRating.objects.filter(course=self.course).count(), 1)
+        self.assertEqual(CourseRating.objects.get(course=self.course).stars, 5)
+
+    def test_unenrolled_student_is_forbidden(self):
+        Enrolment.objects.all().delete()
+        response = self.client.put(self.url, {"stars": 5, "comment": ""}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_invalid_star_values_are_rejected(self):
+        for value in (0, 6, 2.5):
+            response = self.client.put(self.url, {"stars": value, "comment": ""}, format="json")
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_feedback_over_1000_characters_is_rejected(self):
+        response = self.client.put(self.url, {"stars": 4, "comment": "x" * 1001}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_rating_get_returns_404_until_rated(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   ChevronDown,
   Check,
+  CheckCircle2,
   Play,
   FileText,
   Menu,
@@ -258,6 +259,86 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
   const [activeModule, setActiveModule] = useState(1);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [dueCount, setDueCount] = useState(0);
+  const [ratingOpen, setRatingOpen] = useState(false);
+  const [ratingStars, setRatingStars] = useState(0);
+  const [ratingComment, setRatingComment] = useState("");
+  const [savedRating, setSavedRating] = useState(null);
+  const [ratingSaving, setRatingSaving] = useState(false);
+  const [ratingError, setRatingError] = useState("");
+  const [ratingToast, setRatingToast] = useState(false);
+  const [ratingHover, setRatingHover] = useState(0);
+  const [showRatingSummary, setShowRatingSummary] = useState(false);
+  const [ratingSummary, setRatingSummary] = useState(null);
+  const [ratingFeedback, setRatingFeedback] = useState([]);
+  const [feedbackTotalPages, setFeedbackTotalPages] = useState(1);
+  const [feedbackSort, setFeedbackSort] = useState("newest");
+  const [feedbackStars, setFeedbackStars] = useState("");
+  const [feedbackPage, setFeedbackPage] = useState(1);
+  const ratingLabels = ["", "Poor", "Fair", "Average", "Good", "Excellent"];
+
+  useEffect(() => {
+    if (!courseId || loadState !== "ready") return;
+    let cancelled = false;
+    setSavedRating(null);
+    fetch(`${apiBaseUrl}/courses/${courseId}/rating/`, { headers: { Accept: "application/json" } })
+      .then(async (response) => {
+        if (response.status === 404) return null;
+        if (!response.ok) throw new Error("Could not load your rating.");
+        return response.json();
+      })
+      .then((data) => { if (!cancelled) setSavedRating(data); })
+      .catch((error) => console.warn(error));
+    return () => { cancelled = true; };
+  }, [apiBaseUrl, courseId, loadState]);
+
+  useEffect(() => {
+    if (!ratingToast) return undefined;
+    const timer = window.setTimeout(() => setRatingToast(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [ratingToast]);
+
+  useEffect(() => {
+    if (!showRatingSummary || !courseId) return;
+    setRatingSummary(null);
+    setRatingError("");
+    const params = new URLSearchParams({ sort: feedbackSort, page: String(feedbackPage) });
+    if (feedbackStars) params.set("stars", feedbackStars);
+    Promise.all([
+      fetch(`${apiBaseUrl}/courses/${courseId}/ratings/summary/`),
+      fetch(`${apiBaseUrl}/courses/${courseId}/ratings/?${params.toString()}`),
+    ]).then(async ([summaryResponse, feedbackResponse]) => {
+      if (!summaryResponse.ok || !feedbackResponse.ok) throw new Error("Program Lead access is unavailable.");
+      const [summary, feedback] = await Promise.all([summaryResponse.json(), feedbackResponse.json()]);
+      setRatingSummary(summary); setRatingFeedback(feedback.results || []); setFeedbackTotalPages(feedback.totalPages || 1);
+    }).catch((error) => setRatingError(error.message));
+  }, [apiBaseUrl, courseId, showRatingSummary, feedbackSort, feedbackStars, feedbackPage]);
+
+  async function submitCourseRating() {
+    if (!ratingStars || ratingSaving) return;
+    setRatingSaving(true); setRatingError("");
+    try {
+      const response = await fetch(`${apiBaseUrl}/courses/${courseId}/rating/`, {
+        method: "PUT", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ stars: ratingStars, comment: ratingComment }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || payload.stars?.[0] || payload.comment?.[0] || "Couldn't save your rating. Try again.");
+      setSavedRating(payload); setRatingOpen(false); setRatingToast(true);
+    } catch (error) { setRatingError("Couldn't save your rating. Try again."); }
+    finally { setRatingSaving(false); }
+  }
+
+  function openRatingDialog() {
+    setRatingStars(savedRating?.stars || 0); setRatingComment(savedRating?.comment || "");
+    setRatingError(""); setRatingOpen(true);
+  }
+
+  useEffect(() => {
+    if (!ratingOpen) return undefined;
+    function onKeyDown(event) { if (event.key === "Escape" && !ratingSaving) setRatingOpen(false); }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [ratingOpen, ratingSaving]);
 
   useEffect(() => {
     document.title = courseInfo?.title
@@ -399,6 +480,18 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
             </button>
 
             <nav className="cc-breadcrumb" aria-label="Breadcrumb">
+              {showRatingSummary ? (
+                <>
+                  <span className="cc-breadcrumb-item">HOME</span>
+                  <span className="cc-breadcrumb-separator">/</span>
+                  <span className="cc-breadcrumb-item">REPORTS</span>
+                  <span className="cc-breadcrumb-separator">/</span>
+                  <span className="cc-breadcrumb-item">COURSES</span>
+                  <span className="cc-breadcrumb-separator">/</span>
+                  <strong className="cc-breadcrumb-current">{courseTitle}</strong>
+                </>
+              ) : (
+                <>
               <span className="cc-breadcrumb-item">HOME</span>
               <span className="cc-breadcrumb-separator">/</span>
               <span className="cc-breadcrumb-item">TRAININGS</span>
@@ -410,14 +503,27 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
               <strong className="cc-breadcrumb-current" aria-current="page">
                 {courseTitle || (loadState === "loading" ? "Loading course…" : "Course unavailable")}
               </strong>
+                </>
+              )}
             </nav>
 
-            <a href="#my-learning" className="cc-back-learning">
+            {!showRatingSummary && <a href="#my-learning" className="cc-back-learning">
               ← Back to My Learning
-            </a>
+            </a>}
+            {(import.meta.env.DEV || new URLSearchParams(window.location.search).get("programLead") === "1") && (
+              <button
+                type="button"
+                className="cc-topbar-ratings-button"
+                onClick={() => setShowRatingSummary((value) => !value)}
+                aria-expanded={showRatingSummary}
+              >
+                {showRatingSummary ? "Back to course" : "Lead View"}
+              </button>
+            )}
           </header>
 
           <div className="cc-workspace">
+            {!showRatingSummary && <>
             {/* COURSE SUMMARY */}
             <section className="cc-course-summary" aria-busy={loadState === "loading" && !courseInfo}>
               <div className="cc-course-summary-left">
@@ -468,25 +574,94 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
               </div>
 
               {courseInfo && (
-                <div className="cc-summary-progress">
-                  <div className="cc-summary-progress-text">
-                    <strong>Course progress</strong>
-                    <span>
-                      {progress}% · {completedCount} of {totalLessons} lessons
-                    </span>
-                  </div>
+                <div className="cc-summary-right">
+                  <div className="cc-summary-progress">
+                    <div className="cc-summary-progress-text">
+                      <strong>Course progress</strong>
+                      <span>
+                        {progress}% · {completedCount} of {totalLessons} lessons
+                      </span>
+                    </div>
 
-                  <div className="cc-progress-bar">
-                    <div
-                      className="cc-progress-value"
-                      style={{ width: `${progress}%` }}
-                    />
+                    <div className="cc-progress-bar">
+                      <div
+                        className="cc-progress-value"
+                        style={{ width: `${progress}%` }}
+                      />
+                    </div>
                   </div>
+                  {enrolment && (
+                    <div className="cc-rating-header">
+                      {savedRating ? (
+                        <div className="cc-your-rating"><small>YOUR RATING</small><span aria-label={`${savedRating.stars} out of 5 stars`}>{"★".repeat(savedRating.stars)}<i>{"☆".repeat(5 - savedRating.stars)}</i></span><button type="button" onClick={openRatingDialog}>Edit rating</button></div>
+                      ) : <button type="button" className="cc-rate-course-button" onClick={openRatingDialog}>☆ Rate this course</button>}
+                    </div>
+                  )}
                 </div>
               )}
             </section>
+            </>}
 
-            {courseInfo && (
+            {showRatingSummary ? (
+              <section className="cc-ratings-standalone-page" aria-label="Ratings and feedback">
+                <div className="cc-ratings-page-breadcrumb">
+                  HOME <span>/</span> REPORTS <span>/</span> COURSES <span>/</span> {courseTitle}
+                </div>
+                <div className="cc-rating-summary" aria-label="Ratings and feedback summary">
+                  {!ratingSummary ? (
+                    <p>{ratingError || "Loading ratings…"}</p>
+                  ) : ratingSummary.count === 0 ? (
+                    <div className="cc-ratings-empty-state">No ratings yet</div>
+                  ) : (
+                    <>
+                      <div className="cc-rating-summary-top">
+                        <div className="cc-rating-overview">
+                          <strong>{Number(ratingSummary.average).toFixed(1)}</strong>
+                          <div className="cc-summary-stars">{"★".repeat(Math.round(Number(ratingSummary.average || 0)))}{"☆".repeat(5 - Math.round(Number(ratingSummary.average || 0)))}</div>
+                          <p>{ratingSummary.count} ratings · {ratingSummary.withComments} with comments</p>
+                        </div>
+                        <div className="cc-distribution">
+                          {[5, 4, 3, 2, 1].map((star) => (
+                            <div key={star}>
+                              <span>{star} ★</span>
+                              <div><i style={{ width: `${ratingSummary.count ? (Number(ratingSummary.distribution[String(star)] || 0) / ratingSummary.count) * 100 : 0}%` }} /></div>
+                              <span>{ratingSummary.distribution[String(star)] || 0}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="cc-feedback-controls">
+                        <strong>Recent feedback</strong>
+                        <label>Sort
+                          <select value={feedbackSort} onChange={(e) => { setFeedbackSort(e.target.value); setFeedbackPage(1); }}>
+                            <option value="newest">Newest</option><option value="oldest">Oldest</option><option value="highest">Highest</option><option value="lowest">Lowest</option>
+                          </select>
+                        </label>
+                        <label>Filter
+                          <select value={feedbackStars} onChange={(e) => { setFeedbackStars(e.target.value); setFeedbackPage(1); }}>
+                            <option value="">All stars</option>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} stars</option>)}
+                          </select>
+                        </label>
+                      </div>
+                      {ratingFeedback.length ? ratingFeedback.map((item) => (
+                        <article className="cc-feedback-item" key={item.id}>
+                          <span>{"★".repeat(item.stars)}<i>{"☆".repeat(5 - item.stars)}</i></span>
+                          <div><p>{item.comment}</p><small>{item.studentName || "Student"} {item.cohort && `· ${item.cohort}`} · {item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : ""} {item.edited ? "· edited" : ""}</small></div>
+                        </article>
+                      )) : <p className="cc-ratings-no-comments">No written feedback yet.</p>}
+                      <div className="cc-feedback-pagination">
+                        <button type="button" disabled={feedbackPage <= 1} onClick={() => setFeedbackPage((p) => p - 1)}>Previous</button>
+                        <span>Page {feedbackPage} of {feedbackTotalPages}</span>
+                        <button type="button" disabled={feedbackPage >= feedbackTotalPages} onClick={() => setFeedbackPage((p) => p + 1)}>Next</button>
+                      </div>
+                    </>
+                  )}
+                </div>
+                {ratingSummary?.count > 0 && (
+                  <div className="cc-ratings-empty-note"><strong>Empty state:</strong> a course with no ratings shows “No ratings yet”.</div>
+                )}
+              </section>
+            ) : courseInfo && (
             <>
             {/* TABS */}
             <div className="cc-tabs">
@@ -728,6 +903,32 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
             </>
             )}
           </div>
+          {ratingOpen && (
+            <div className="cc-rating-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !ratingSaving) setRatingOpen(false); }}>
+              <section className="cc-rating-dialog" role="dialog" aria-modal="true" aria-labelledby="cc-rating-title">
+                <h2 id="cc-rating-title">{savedRating ? "Edit your rating" : `Rate ${courseTitle}`}</h2>
+                <p className="cc-rating-intro">Your rating helps the college improve this course. You can change it later.</p>
+                <label className="cc-rating-label">Your rating <b>*</b></label>
+                <div className="cc-rating-stars" onMouseLeave={() => setRatingHover(0)}>
+                  {[1,2,3,4,5].map((star) => <button type="button" key={star} aria-label={`${star} stars`} aria-pressed={ratingStars === star} onMouseEnter={() => setRatingHover(star)} onFocus={() => setRatingHover(star)} onClick={() => setRatingStars(star)} className={(star <= (ratingHover || ratingStars) ? "active" : "")}>★</button>)}
+                  <span>{(ratingHover || ratingStars) ? `${ratingHover || ratingStars} of 5 · ${ratingLabels[ratingHover || ratingStars]}` : "Select a rating"}</span>
+                </div>
+                <label className="cc-rating-label" htmlFor="cc-rating-comment">Written feedback <span>(optional)</span></label>
+                <textarea id="cc-rating-comment" maxLength={1000} rows={4} value={ratingComment} onChange={(event) => setRatingComment(event.target.value.slice(0, 1000))} placeholder="What worked well? What could be better?" />
+                <div className="cc-rating-helper"><span>Visible to trainers and Program Leads. Don't include personal information.</span><span>{ratingComment.length} / 1000</span></div>
+                <div className="cc-rating-actions"><button type="button" onClick={() => setRatingOpen(false)} disabled={ratingSaving}>Cancel</button><button type="button" className="primary" onClick={submitCourseRating} disabled={!ratingStars || ratingSaving}>{ratingSaving ? "Saving…" : savedRating ? "Save changes" : "Submit rating"}</button></div>
+                {ratingError && <p className="cc-rating-error" role="alert">Couldn't save your rating. Try again.</p>}
+              </section>
+            </div>
+          )}
+          {ratingToast && (
+            <div className="cc-rating-toast" role="status" aria-live="polite">
+              <span className="cc-rating-toast-icon" aria-hidden="true">
+                <CheckCircle2 size={24} strokeWidth={2.8} />
+              </span>
+              <span>Thanks! Your rating has been saved.</span>
+            </div>
+          )}
         </main>
       </div>
     </div>
