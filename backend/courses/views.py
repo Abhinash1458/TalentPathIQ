@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Avg, Count, Q
 from django.utils import timezone
 
 from rest_framework import filters, serializers, status, viewsets
@@ -16,6 +17,7 @@ from .models import (
     AssignmentSubmission,
     Course,
     CourseQuiz,
+    CourseRating,
     Enrolment,
     QuizAttempt,
 )
@@ -24,6 +26,7 @@ from .serializers import (
     AssignmentSerializer,
     AssignmentSubmissionSerializer,
     CourseQuizSerializer,
+    CourseRatingSerializer,
     CourseSerializer,
     EnrolmentSerializer,
 )
@@ -53,6 +56,91 @@ class CourseViewSet(viewsets.ModelViewSet):
         "title",
         "created_at",
     ]
+
+    def _rating_student_id(self):
+        # Honours the dev/QA "Acting as" switch, so several demo students can rate.
+        return current_student_id(self.request)
+
+    def _is_enrolled(self, course_id, student_id):
+        return Enrolment.objects.filter(course_id=course_id, student_id=student_id).exists()
+
+    @action(detail=True, methods=["get", "put"], url_path="rating")
+    def rating(self, request, pk=None):
+        course = self.get_object()
+        student_id = self._rating_student_id()
+        if not self._is_enrolled(course.id, student_id):
+            return Response({"detail": "You must be enrolled to rate this course."}, status=status.HTTP_403_FORBIDDEN)
+        if request.method == "GET":
+            try:
+                rating = CourseRating.objects.get(course=course, student_id=student_id)
+            except CourseRating.DoesNotExist:
+                return Response({"detail": "You have not rated this course yet."}, status=status.HTTP_404_NOT_FOUND)
+            return Response(CourseRatingSerializer(rating).data)
+
+        serializer = CourseRatingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            rating, created = CourseRating.objects.get_or_create(
+                course=course,
+                student_id=student_id,
+                defaults={
+                    "stars": serializer.validated_data["stars"],
+                    "comment": serializer.validated_data.get("comment", ""),
+                },
+            )
+            if not created:
+                rating.stars = serializer.validated_data["stars"]
+                rating.comment = serializer.validated_data.get("comment", "")
+                rating.is_edited = True
+                rating.save(update_fields=["stars", "comment", "is_edited", "updated_at"])
+        return Response(CourseRatingSerializer(rating).data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+    def _summary_allowed(self, request):
+        # TPIQ-23/TPIQ-40 provide real identity/roles. Until then, keep these
+        # demo-only reporting endpoints unavailable outside DEBUG environments.
+        return bool(settings.DEBUG)
+
+    @action(detail=True, methods=["get"], url_path="ratings/summary")
+    def ratings_summary(self, request, pk=None):
+        course = self.get_object()
+        if not self._summary_allowed(request):
+            return Response({"detail": "Program Lead access required."}, status=status.HTTP_403_FORBIDDEN)
+        qs = CourseRating.objects.filter(course=course)
+        aggregate = qs.aggregate(average=Avg("stars"), count=Count("id"), with_comments=Count("id", filter=Q(comment__isnull=False) & ~Q(comment="")))
+        distribution = {str(star): qs.filter(stars=star).count() for star in range(1, 6)}
+        return Response({"average": round(aggregate["average"], 1) if aggregate["average"] is not None else None, "count": aggregate["count"], "withComments": aggregate["with_comments"], "distribution": distribution})
+
+    @action(detail=True, methods=["get"], url_path="ratings")
+    def ratings(self, request, pk=None):
+        course = self.get_object()
+        if not self._summary_allowed(request):
+            return Response({"detail": "Program Lead access required."}, status=status.HTTP_403_FORBIDDEN)
+        sort = request.query_params.get("sort", "newest")
+        sort_fields = {"newest": "-updated_at", "oldest": "created_at", "highest": "-stars", "lowest": "stars"}
+        if sort not in sort_fields:
+            return Response({"detail": "Invalid sort. Use newest, oldest, highest or lowest."}, status=status.HTTP_400_BAD_REQUEST)
+        qs = CourseRating.objects.filter(course=course).exclude(comment__isnull=True).exclude(comment="").order_by(sort_fields[sort], "-id")
+        stars = request.query_params.get("stars", "")
+        if stars:
+            if stars not in ("1", "2", "3", "4", "5"):
+                return Response({"detail": "stars must be between 1 and 5."}, status=status.HTTP_400_BAD_REQUEST)
+            qs = qs.filter(stars=int(stars))
+        try:
+            page = max(1, int(request.query_params.get("page", "1")))
+        except ValueError:
+            return Response({"detail": "page must be a positive integer."}, status=status.HTTP_400_BAD_REQUEST)
+        page_size = 10
+        total = qs.count()
+        records = qs[(page - 1) * page_size:page * page_size]
+        results = []
+        for item in records:
+            data = CourseRatingSerializer(item).data
+            data.pop("studentId", None)
+            # No student profile/cohort model exists in this project yet.
+            data["studentName"] = f"Student {item.student_id[-4:]}"
+            data["cohort"] = ""
+            results.append(data)
+        return Response({"count": total, "page": page, "pageSize": page_size, "totalPages": (total + page_size - 1) // page_size, "results": results})
 
 
 # =========================================================

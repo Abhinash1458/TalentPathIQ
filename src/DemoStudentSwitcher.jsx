@@ -36,7 +36,20 @@ export default function DemoStudentSwitcher({ apiBaseUrl }) {
     setOpen(false);
     if (student.studentId === current) return;
     setDemoStudentId(student.isDefault ? "" : student.studentId);
-    // Reload so every page refetches its data as the new student.
+
+    // Do not carry the previous student's deep link or catalogue pagination
+    // into the newly selected student's session.
+    try {
+      window.sessionStorage.removeItem("tpiq-catalogue-page");
+    } catch {
+      // Route reset still works when session storage is unavailable.
+    }
+
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${window.location.search}#courses`
+    );
     window.location.reload();
   }
 
