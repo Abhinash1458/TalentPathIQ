@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   ChevronDown,
   Check,
+  CheckCircle2,
   Play,
   FileText,
   Menu,
@@ -271,6 +272,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
   const [ratingToast, setRatingToast] = useState(false);
   const [ratingHover, setRatingHover] = useState(0);
   const [showRatingSummary, setShowRatingSummary] = useState(isRatingsReportLocation);
+  const [showRatingSummary, setShowRatingSummary] = useState(false);
   const [ratingSummary, setRatingSummary] = useState(null);
   const [ratingFeedback, setRatingFeedback] = useState([]);
   const [feedbackTotalPages, setFeedbackTotalPages] = useState(1);
@@ -358,6 +360,8 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
 
     setRatingHover(0);
     setRatingOpen(false);
+    setRatingStars(savedRating?.stars || 0); setRatingComment(savedRating?.comment || "");
+    setRatingError(""); setRatingOpen(true);
   }
 
   useEffect(() => {
@@ -370,6 +374,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
       }
     }
 
+    function onKeyDown(event) { if (event.key === "Escape" && !ratingSaving) setRatingOpen(false); }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [ratingOpen, ratingSaving]);
@@ -523,6 +528,11 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                   <span className="cc-breadcrumb-item">{courseTitle}</span>
                   <span className="cc-breadcrumb-separator">/</span>
                   <strong className="cc-breadcrumb-current">REPORTS</strong>
+                  <span className="cc-breadcrumb-item">REPORTS</span>
+                  <span className="cc-breadcrumb-separator">/</span>
+                  <span className="cc-breadcrumb-item">COURSES</span>
+                  <span className="cc-breadcrumb-separator">/</span>
+                  <strong className="cc-breadcrumb-current">{courseTitle}</strong>
                 </>
               ) : (
                 <>
@@ -561,6 +571,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                     }
                   }
                 }}
+                onClick={() => setShowRatingSummary((value) => !value)}
                 aria-expanded={showRatingSummary}
               >
                 {showRatingSummary ? "Back to course" : "Lead View"}
@@ -650,6 +661,9 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
 
             {showRatingSummary ? (
               <section className="cc-ratings-standalone-page" aria-label="Ratings and feedback">
+                <div className="cc-ratings-page-breadcrumb">
+                  HOME <span>/</span> REPORTS <span>/</span> COURSES <span>/</span> {courseTitle}
+                </div>
                 <div className="cc-rating-summary" aria-label="Ratings and feedback summary">
                   {!ratingSummary ? (
                     <p>{ratingError || "Loading ratings…"}</p>
@@ -700,6 +714,9 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                     </>
                   )}
                 </div>
+                {ratingSummary?.count > 0 && (
+                  <div className="cc-ratings-empty-note"><strong>Empty state:</strong> a course with no ratings shows “No ratings yet”.</div>
+                )}
               </section>
             ) : courseInfo && (
             <>
@@ -945,6 +962,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
           </div>
           {ratingOpen && (
             <div className="cc-rating-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeRatingDialog(); }}>
+            <div className="cc-rating-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !ratingSaving) setRatingOpen(false); }}>
               <section className="cc-rating-dialog" role="dialog" aria-modal="true" aria-labelledby="cc-rating-title">
                 <h2 id="cc-rating-title">{savedRating ? "Edit your rating" : `Rate ${courseTitle}`}</h2>
                 <p className="cc-rating-intro">Your rating helps the college improve this course. You can change it later.</p>
@@ -957,6 +975,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                 <textarea id="cc-rating-comment" maxLength={1000} rows={4} value={ratingComment} onChange={(event) => setRatingComment(event.target.value.slice(0, 1000))} placeholder="What worked well? What could be better?" />
                 <div className="cc-rating-helper"><span>Visible to trainers and Program Leads. Don't include personal information.</span><span>{ratingComment.length} / 1000</span></div>
                 <div className="cc-rating-actions"><button type="button" onClick={closeRatingDialog} disabled={ratingSaving}>Cancel</button><button type="button" className="primary" onClick={submitCourseRating} disabled={!ratingStars || ratingSaving}>{ratingSaving ? "Saving…" : savedRating ? "Save changes" : "Submit rating"}</button></div>
+                <div className="cc-rating-actions"><button type="button" onClick={() => setRatingOpen(false)} disabled={ratingSaving}>Cancel</button><button type="button" className="primary" onClick={submitCourseRating} disabled={!ratingStars || ratingSaving}>{ratingSaving ? "Saving…" : savedRating ? "Save changes" : "Submit rating"}</button></div>
                 {ratingError && <p className="cc-rating-error" role="alert">Couldn't save your rating. Try again.</p>}
               </section>
             </div>
@@ -965,6 +984,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
             <div className="cc-rating-toast" role="status" aria-live="polite">
               <span className="cc-rating-toast-icon" aria-hidden="true">
                 <Check size={18} strokeWidth={3} />
+                <CheckCircle2 size={24} strokeWidth={2.8} />
               </span>
               <span>Thanks! Your rating has been saved.</span>
             </div>
