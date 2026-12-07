@@ -258,3 +258,313 @@
   font-size: 13px;
 }
 
+
+
+/* Professional layout refinements: prevent long group names from escaping the channel panel. */
+.discussion-layout {
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  gap: 20px;
+  width: 100%;
+  min-width: 0;
+}
+
+.discussion-channels,
+.discussion-feed {
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.discussion-channels {
+  overflow: hidden;
+}
+
+.discussion-channel {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  gap: 8px;
+}
+
+.discussion-channel > span {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.discussion-channel > small {
+  flex: 0 0 auto;
+}
+
+.discussion-other-group {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  gap: 8px;
+}
+
+.discussion-other-group-name {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #24344d;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.discussion-other-group-name:hover .discussion-group-name-text {
+  color: #245ef2;
+  text-decoration: underline;
+}
+
+.discussion-group-name-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.discussion-other-group > button:last-child {
+  flex: 0 0 auto;
+  min-width: 58px;
+  padding: 7px 11px;
+}
+
+.discussion-attachment-link {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid #dbe5f2;
+  border-radius: 9px;
+  background: #f8fbff;
+  overflow-wrap: anywhere;
+}
+
+.discussion-attachment-link:hover {
+  border-color: #9db8f8;
+  background: #f1f6ff;
+  text-decoration: none;
+}
+
+.discussion-attachment-link small {
+  color: #718096;
+  font-size: 11px;
+}
+
+.discussion-group-preview .discussion-preview-kicker {
+  margin-bottom: 8px;
+  color: #54709a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+}
+
+.discussion-group-preview h2 {
+  overflow-wrap: anywhere;
+}
+
+.discussion-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.discussion-preview-meta span {
+  padding: 6px 10px;
+  border: 1px solid #e1e8f1;
+  border-radius: 20px;
+  background: #f8fafc;
+  color: #52627a;
+  font-size: 12px;
+}
+
+@media (max-width: 850px) {
+  .discussion-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .discussion-channels {
+    overflow: hidden;
+  }
+
+  .discussion-channel {
+    width: 100%;
+    min-width: 0;
+    margin: 2px 0;
+  }
+
+  .discussion-other-group {
+    display: flex;
+    width: 100%;
+  }
+}
+
+@media (max-width: 520px) {
+  .discussion-channels {
+    padding: 14px 10px;
+  }
+
+  .discussion-group-header {
+    padding: 14px;
+  }
+
+  .discussion-composer,
+  .discussion-post {
+    padding: 14px;
+  }
+
+  .discussion-composer-footer {
+    align-items: flex-start;
+  }
+
+  .discussion-attach {
+    white-space: normal;
+    line-height: 1.4;
+  }
+}
+
+
+/* Responsive containment: prevent group names and header actions escaping the feed. */
+.discussion-layout {
+  width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+}
+.discussion-layout > *, .discussion-channels, .discussion-feed {
+  min-width: 0; max-width: 100%; box-sizing: border-box;
+}
+.discussion-channels, .discussion-feed { overflow: hidden; }
+.discussion-group-header {
+  min-width: 0; max-width: 100%; box-sizing: border-box;
+  flex-wrap: wrap; align-items: center;
+}
+.discussion-group-header > div:first-child {
+  flex: 1 1 260px; min-width: 0; max-width: 100%;
+}
+.discussion-group-header h3, .discussion-group-header p {
+  max-width: 100%; overflow-wrap: anywhere; word-break: break-word;
+}
+.discussion-group-actions {
+  flex: 0 1 auto; min-width: 0; max-width: 100%; display: flex;
+  flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px;
+}
+.discussion-group-actions button {
+  flex: 0 1 auto; min-width: 0; max-width: 100%;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.discussion-group-actions .discussion-settings-button { white-space: nowrap; }
+.discussion-composer, .discussion-post, .discussion-empty {
+  min-width: 0; max-width: 100%; box-sizing: border-box;
+}
+@media (max-width: 1100px) {
+  .discussion-layout { grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: 14px; }
+  .discussion-group-header { align-items: flex-start; }
+}
+@media (max-width: 850px) {
+  .discussion-layout { grid-template-columns: minmax(0, 1fr); }
+  .discussion-group-header { flex-direction: column; align-items: stretch; }
+  .discussion-group-actions { width: 100%; }
+}
+@media (max-width: 520px) {
+  .discussion-group-actions button { flex: 1 1 auto; }
+  .discussion-group-actions .discussion-settings-button { white-space: normal; }
+}
+
+
+/* Keep the static attachment hint from showing an I-beam/text-selection caret.
+   The label remains clickable to open the file picker. */
+.discussion-attach,
+.discussion-attach *,
+.discussion-attach-text {
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.discussion-attach-text {
+  caret-color: transparent;
+}
+
+
+/* Fix attachment footer layout: generic footer span rules must not stretch
+   the paperclip and label into separate, truncated columns. */
+.discussion-composer-footer .discussion-attach {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  min-width: 0;
+  width: auto;
+  max-width: calc(100% - 100px);
+  white-space: normal;
+}
+
+.discussion-composer-footer .discussion-attach > span,
+.discussion-composer-footer .discussion-attach > svg {
+  flex: 0 0 auto;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.discussion-composer-footer .discussion-attach-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.discussion-composer-footer .discussion-attach-icon {
+  width: 15px;
+  height: 15px;
+  color: #2563eb;
+}
+
+@media (max-width: 600px) {
+  .discussion-composer-footer .discussion-attach {
+    max-width: calc(100% - 90px);
+  }
+}
+
+
+/* Attachment hint is static UI, not an editable text area.
+   Keep the label clickable while preventing text selection/caret styling. */
+.discussion-composer-footer .discussion-attach,
+.discussion-composer-footer .discussion-attach * {
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.discussion-composer-footer .discussion-attach-text,
+.discussion-composer-footer .discussion-attach-icon {
+  display: inline-flex;
+  align-items: center;
+  caret-color: transparent;
+  outline: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.discussion-composer-footer .discussion-attach-text {
+  min-width: 0;
+  flex: 0 1 auto;
+  white-space: normal;
+}
+
+.discussion-composer-footer .discussion-attach-icon {
+  flex: 0 0 auto;
+}

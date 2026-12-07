@@ -51,7 +51,7 @@ def _post_data(post, request, include_replies=False):
             "edited": bool(post.edited_at), "createdAt": post.created_at,
             "editedAt": post.edited_at, "replyCount": post.replies.count(),
             "isAuthor": post.author_id == _student(request), "canModerate": _is_trainer(request),
-            "attachmentUrl": post.attachment.url if post.attachment else None,
+            "attachmentUrl": request.build_absolute_uri(post.attachment.url) if post.attachment else None,
             "attachmentName": post.attachment.name.rsplit("/", 1)[-1] if post.attachment else None}
     if include_replies:
         data["replies"] = [_post_data(reply, request) for reply in post.replies.order_by("created_at")]

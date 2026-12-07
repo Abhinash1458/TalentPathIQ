@@ -86,6 +86,10 @@ function readWorkspaceTabFromLocation() {
   return match?.[1] || "content";
 }
 
+function isRatingsReportLocation() {
+  return /^#course-content\/\d+\/reports\/?$/.test(window.location.hash);
+}
+
 function normalizeWorkspaceCourse(record) {
   if (!record) return null;
   const title = record.title ?? record.name;
@@ -267,6 +271,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
   const [ratingError, setRatingError] = useState("");
   const [ratingToast, setRatingToast] = useState(false);
   const [ratingHover, setRatingHover] = useState(0);
+  const [showRatingSummary, setShowRatingSummary] = useState(isRatingsReportLocation);
   const [showRatingSummary, setShowRatingSummary] = useState(false);
   const [ratingSummary, setRatingSummary] = useState(null);
   const [ratingFeedback, setRatingFeedback] = useState([]);
@@ -275,6 +280,15 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
   const [feedbackStars, setFeedbackStars] = useState("");
   const [feedbackPage, setFeedbackPage] = useState(1);
   const ratingLabels = ["", "Poor", "Fair", "Average", "Good", "Excellent"];
+
+  useEffect(() => {
+    function syncRatingsViewFromUrl() {
+      setShowRatingSummary(isRatingsReportLocation());
+    }
+
+    window.addEventListener("hashchange", syncRatingsViewFromUrl);
+    return () => window.removeEventListener("hashchange", syncRatingsViewFromUrl);
+  }, []);
 
   useEffect(() => {
     if (!courseId || loadState !== "ready") return;
@@ -329,12 +343,37 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
   }
 
   function openRatingDialog() {
+    setRatingStars(savedRating?.stars || 0);
+    setRatingComment(savedRating?.comment || "");
+    setRatingError("");
+    setRatingHover(0);
+    setRatingOpen(true);
+  }
+
+  function closeRatingDialog() {
+    if (ratingSaving) return;
+
+    // Cancel and Escape must leave the trigger button in the same visual state.
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+
+    setRatingHover(0);
+    setRatingOpen(false);
     setRatingStars(savedRating?.stars || 0); setRatingComment(savedRating?.comment || "");
     setRatingError(""); setRatingOpen(true);
   }
 
   useEffect(() => {
     if (!ratingOpen) return undefined;
+
+    function onKeyDown(event) {
+      if (event.key === "Escape" && !ratingSaving) {
+        event.preventDefault();
+        closeRatingDialog();
+      }
+    }
+
     function onKeyDown(event) { if (event.key === "Escape" && !ratingSaving) setRatingOpen(false); }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -484,6 +523,11 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                 <>
                   <span className="cc-breadcrumb-item">HOME</span>
                   <span className="cc-breadcrumb-separator">/</span>
+                  <span className="cc-breadcrumb-item">COURSES</span>
+                  <span className="cc-breadcrumb-separator">/</span>
+                  <span className="cc-breadcrumb-item">{courseTitle}</span>
+                  <span className="cc-breadcrumb-separator">/</span>
+                  <strong className="cc-breadcrumb-current">REPORTS</strong>
                   <span className="cc-breadcrumb-item">REPORTS</span>
                   <span className="cc-breadcrumb-separator">/</span>
                   <span className="cc-breadcrumb-item">COURSES</span>
@@ -514,6 +558,19 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
               <button
                 type="button"
                 className="cc-topbar-ratings-button"
+                onClick={() => {
+                  const nextShowRatings = !showRatingSummary;
+                  setShowRatingSummary(nextShowRatings);
+
+                  if (courseId) {
+                    const nextHash = nextShowRatings
+                      ? `#course-content/${courseId}/reports`
+                      : `#course-content/${courseId}/${activeTab}`;
+                    if (window.location.hash !== nextHash) {
+                      window.location.hash = nextHash;
+                    }
+                  }
+                }}
                 onClick={() => setShowRatingSummary((value) => !value)}
                 aria-expanded={showRatingSummary}
               >
@@ -904,6 +961,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
             )}
           </div>
           {ratingOpen && (
+            <div className="cc-rating-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeRatingDialog(); }}>
             <div className="cc-rating-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !ratingSaving) setRatingOpen(false); }}>
               <section className="cc-rating-dialog" role="dialog" aria-modal="true" aria-labelledby="cc-rating-title">
                 <h2 id="cc-rating-title">{savedRating ? "Edit your rating" : `Rate ${courseTitle}`}</h2>
@@ -916,6 +974,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                 <label className="cc-rating-label" htmlFor="cc-rating-comment">Written feedback <span>(optional)</span></label>
                 <textarea id="cc-rating-comment" maxLength={1000} rows={4} value={ratingComment} onChange={(event) => setRatingComment(event.target.value.slice(0, 1000))} placeholder="What worked well? What could be better?" />
                 <div className="cc-rating-helper"><span>Visible to trainers and Program Leads. Don't include personal information.</span><span>{ratingComment.length} / 1000</span></div>
+                <div className="cc-rating-actions"><button type="button" onClick={closeRatingDialog} disabled={ratingSaving}>Cancel</button><button type="button" className="primary" onClick={submitCourseRating} disabled={!ratingStars || ratingSaving}>{ratingSaving ? "Saving…" : savedRating ? "Save changes" : "Submit rating"}</button></div>
                 <div className="cc-rating-actions"><button type="button" onClick={() => setRatingOpen(false)} disabled={ratingSaving}>Cancel</button><button type="button" className="primary" onClick={submitCourseRating} disabled={!ratingStars || ratingSaving}>{ratingSaving ? "Saving…" : savedRating ? "Save changes" : "Submit rating"}</button></div>
                 {ratingError && <p className="cc-rating-error" role="alert">Couldn't save your rating. Try again.</p>}
               </section>
@@ -924,6 +983,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
           {ratingToast && (
             <div className="cc-rating-toast" role="status" aria-live="polite">
               <span className="cc-rating-toast-icon" aria-hidden="true">
+                <Check size={18} strokeWidth={3} />
                 <CheckCircle2 size={24} strokeWidth={2.8} />
               </span>
               <span>Thanks! Your rating has been saved.</span>

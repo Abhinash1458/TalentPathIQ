@@ -1261,3 +1261,152 @@
     justify-content: flex-end;
   }
 }
+
+
+
+
+/* Ratings page alignment: use the same content rhythm as the rest of TalentPath IQ. */
+.cc-ratings-standalone-page {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.cc-ratings-page-breadcrumb {
+  margin: 0 0 2px;
+  padding: 0;
+  line-height: 1.5;
+}
+.cc-ratings-standalone-page .cc-rating-summary {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 24px 28px;
+  border: 1px solid #e1e8f0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.035);
+}
+.cc-ratings-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 20px;
+}
+.cc-ratings-card-heading h2 {
+  margin: 0 0 4px;
+  color: #172238;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 700;
+}
+.cc-ratings-card-heading p {
+  margin: 0;
+  color: #718096;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.cc-program-lead-badge {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-radius: 18px;
+  background: #f3e8ff;
+  color: #9333ea;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .cc-ratings-standalone-page .cc-rating-summary {
+    padding: 18px 16px;
+  }
+  .cc-ratings-card-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+
+/* Success toast styling is consolidated below. */
+/* Match the enrollment success toast: navy notification + green circular check. */
+.cc-rating-toast {
+  background: #172b46 !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  border-radius: 10px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.22);
+}
+
+.cc-rating-toast-icon {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #10b981 !important;
+  color: #ffffff !important;
+}
+
+.cc-rating-toast-icon svg {
+  width: 18px;
+  height: 18px;
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+
+/* TPIQ-61: rating success toast mirrors the enrollment success toast. */
+.cc-rating-toast {
+  position: fixed;
+  z-index: 1100;
+  top: 20px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 10px;
+  background: #172b46;
+  color: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.22);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.cc-rating-toast-icon {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #10b981;
+  color: #ffffff;
+}
+
+.cc-rating-toast-icon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  color: #ffffff;
+  stroke: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .cc-rating-toast {
+    top: 12px;
+    right: 12px;
+    left: 12px;
+    padding: 12px 14px;
+  }
+}
