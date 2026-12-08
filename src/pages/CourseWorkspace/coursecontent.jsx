@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   Check,
-  CheckCircle2,
   Play,
   FileText,
   Menu,
@@ -120,6 +119,33 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
   const [selectedLessonId, setSelectedLessonId] = useState(course?.lastLessonId || "1.1");
   const [completedLessons, setCompletedLessons] = useState([]);
   const [progressSaving, setProgressSaving] = useState(false);
+  const [progressError, setProgressError] = useState("");
+  const [currentUser, setCurrentUser] = useState(null);
+  const savingRef = useRef(false);
+  const initials = (currentUser?.name || currentUser?.email || "")
+    .trim().split(/\s+/).filter(Boolean).slice(0, 2)
+    .map((part) => part[0].toUpperCase()).join("") || "…";
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+  async function getCsrfToken() {
+    const response = await fetch(`${apiBaseUrl}/csrf/`, { credentials: "include", cache: "no-store" });
+    if (!response.ok) throw new Error("Could not retrieve CSRF token.");
+    const { csrfToken } = await response.json();
+    if (!csrfToken) throw new Error("CSRF token unavailable.");
+    return csrfToken;
+  }
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setLogoutError("");
+    try {
+      const token = await getCsrfToken();
+      const response = await fetch(`${apiBaseUrl}/logout/`, { method: "POST", credentials: "include", headers: { "X-CSRFToken": token } });
+      if (!response.ok && response.status !== 401) throw new Error("Logout failed. Please try again.");
+      window.location.replace("/home.html");
+    } catch (error) { setLogoutError(error.message); }
+    finally { setLoggingOut(false); }
+  }
   const courseId = Number(course?.courseId ?? course?.id) || readCourseIdFromLocation();
 
   // Course details come from the API: seeded from whatever the previous page
@@ -141,6 +167,9 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
     }
     let cancelled = false;
     setEnrolment(null);
+    setCurrentUser(null);
+    setProgressError("");
+    setCourseInfo(null);
     setCompletedLessons([]);
     setSelectedLessonId("1.1");
     setActiveModule(1);
@@ -148,12 +177,29 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
     setLoadState("loading");
     async function loadWorkspace() {
       setLoadState((state) => (state === "ready" ? state : "loading"));
+      try {
+        const me = await fetch(`${apiBaseUrl}/me/`, { credentials: "include", cache: "no-store" });
+        if (cancelled) return;
+        if (me.status === 401 || me.status === 403) { window.location.replace("/home.html"); return; }
+        if (!me.ok) throw new Error(`Session check failed (${me.status})`);
+        const data = await me.json();
+        if (cancelled) return;
+        if (!data.user) throw new Error("User details unavailable");
+        setCurrentUser(data.user);
+      } catch (error) {
+        if (!cancelled) setLoadState("error");
+        return;
+      }
       const [courseResult, enrolmentResult] = await Promise.allSettled([
-        fetch(`${apiBaseUrl}/courses/${courseId}/`, { headers: { Accept: "application/json" } }),
-        fetch(`${apiBaseUrl}/enrolments/`, { headers: { Accept: "application/json" } }),
+        fetch(`${apiBaseUrl}/courses/${courseId}/`, { credentials: "include", headers: { Accept: "application/json" } }),
+        fetch(`${apiBaseUrl}/enrolments/`, { credentials: "include", headers: { Accept: "application/json" } }),
       ]);
       if (cancelled) return;
 
+      if (enrolmentResult.status === "fulfilled" && enrolmentResult.value.status === 401) {
+        window.location.replace("/home.html");
+        return;
+      }
       let record = null;
       if (enrolmentResult.status === "fulfilled" && enrolmentResult.value.ok) {
         try {
@@ -162,6 +208,8 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
           record = records.find((item) => Number(item.courseId ?? item.course_id) === courseId) || null;
         } catch (error) {
           console.warn("Unable to read enrolments", error);
+          if (!cancelled) setLoadState("error");
+          return;
         }
       }
       if (cancelled) return;
@@ -200,7 +248,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
       if (record) {
         setEnrolment(record);
         const completed = record.completedLessonIds || record.completed_lesson_ids || [];
-        setCompletedLessons(completed);
+        setCompletedLessons(Array.isArray(completed) ? [...new Set(completed.filter((id) => allLessons.some((lesson) => lesson.id === id)))] : []);
         const lastLesson = record.lastLessonId || record.last_lesson_id;
         if (lastLesson && allLessons.some((lesson) => lesson.id === lastLesson)) {
           setSelectedLessonId(lastLesson);
@@ -215,18 +263,29 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
   }, [apiBaseUrl, courseId, reloadKey]);
 
   async function saveProgress(lessonId, completedIds) {
-    if (!courseId) return;
+    if (!courseId || !enrolment || loadState !== "ready" || savingRef.current || loggingOut) return;
+    savingRef.current = true;
     setProgressSaving(true);
+    setProgressError("");
     try {
+      const csrf = await fetch(`${apiBaseUrl}/csrf/`, { credentials: "include", cache: "no-store" });
+      if (!csrf.ok) throw new Error(`CSRF request failed (${csrf.status})`);
+      const { csrfToken } = await csrf.json();
+      if (!csrfToken) throw new Error("CSRF token unavailable");
       const response = await fetch(`${apiBaseUrl}/enrolments/progress/`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRFToken": csrfToken },
         body: JSON.stringify({ courseId, lessonId, completedLessonIds: completedIds }),
       });
+      if (response.status === 401) { window.location.replace("/home.html"); return; }
       if (!response.ok) throw new Error(`Progress save failed (${response.status})`);
+      setCompletedLessons(completedIds);
     } catch (error) {
       console.error("Unable to save lesson progress", error);
+      setProgressError(`${error.message}. Please try again.`);
     } finally {
+      savingRef.current = false;
       setProgressSaving(false);
     }
   }
@@ -272,7 +331,6 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
   const [ratingToast, setRatingToast] = useState(false);
   const [ratingHover, setRatingHover] = useState(0);
   const [showRatingSummary, setShowRatingSummary] = useState(isRatingsReportLocation);
-  const [showRatingSummary, setShowRatingSummary] = useState(false);
   const [ratingSummary, setRatingSummary] = useState(null);
   const [ratingFeedback, setRatingFeedback] = useState([]);
   const [feedbackTotalPages, setFeedbackTotalPages] = useState(1);
@@ -294,7 +352,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
     if (!courseId || loadState !== "ready") return;
     let cancelled = false;
     setSavedRating(null);
-    fetch(`${apiBaseUrl}/courses/${courseId}/rating/`, { headers: { Accept: "application/json" } })
+    fetch(`${apiBaseUrl}/courses/${courseId}/rating/`, { credentials: "include", cache: "no-store", headers: { Accept: "application/json" } })
       .then(async (response) => {
         if (response.status === 404) return null;
         if (!response.ok) throw new Error("Could not load your rating.");
@@ -312,33 +370,33 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
   }, [ratingToast]);
 
   useEffect(() => {
-    if (!showRatingSummary || !courseId) return;
+    if (!showRatingSummary || !courseId || loadState !== "ready" || !currentUser?.isStaff) return;
     setRatingSummary(null);
     setRatingError("");
     const params = new URLSearchParams({ sort: feedbackSort, page: String(feedbackPage) });
     if (feedbackStars) params.set("stars", feedbackStars);
     Promise.all([
-      fetch(`${apiBaseUrl}/courses/${courseId}/ratings/summary/`),
-      fetch(`${apiBaseUrl}/courses/${courseId}/ratings/?${params.toString()}`),
+      fetch(`${apiBaseUrl}/courses/${courseId}/ratings/summary/`, { credentials: "include", cache: "no-store" }),
+      fetch(`${apiBaseUrl}/courses/${courseId}/ratings/?${params.toString()}`, { credentials: "include", cache: "no-store" }),
     ]).then(async ([summaryResponse, feedbackResponse]) => {
       if (!summaryResponse.ok || !feedbackResponse.ok) throw new Error("Program Lead access is unavailable.");
       const [summary, feedback] = await Promise.all([summaryResponse.json(), feedbackResponse.json()]);
       setRatingSummary(summary); setRatingFeedback(feedback.results || []); setFeedbackTotalPages(feedback.totalPages || 1);
     }).catch((error) => setRatingError(error.message));
-  }, [apiBaseUrl, courseId, showRatingSummary, feedbackSort, feedbackStars, feedbackPage]);
+  }, [apiBaseUrl, courseId, showRatingSummary, feedbackSort, feedbackStars, feedbackPage, loadState, currentUser?.isStaff]);
 
   async function submitCourseRating() {
     if (!ratingStars || ratingSaving) return;
     setRatingSaving(true); setRatingError("");
     try {
       const response = await fetch(`${apiBaseUrl}/courses/${courseId}/rating/`, {
-        method: "PUT", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        method: "PUT", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRFToken": await getCsrfToken() },
         body: JSON.stringify({ stars: ratingStars, comment: ratingComment }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || payload.stars?.[0] || payload.comment?.[0] || "Couldn't save your rating. Try again.");
       setSavedRating(payload); setRatingOpen(false); setRatingToast(true);
-    } catch (error) { setRatingError("Couldn't save your rating. Try again."); }
+    } catch (error) { setRatingError(error.message || "Couldn't save your rating. Try again."); }
     finally { setRatingSaving(false); }
   }
 
@@ -361,7 +419,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
     setRatingHover(0);
     setRatingOpen(false);
     setRatingStars(savedRating?.stars || 0); setRatingComment(savedRating?.comment || "");
-    setRatingError(""); setRatingOpen(true);
+    setRatingError("");
   }
 
   useEffect(() => {
@@ -374,7 +432,6 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
       }
     }
 
-    function onKeyDown(event) { if (event.key === "Escape" && !ratingSaving) setRatingOpen(false); }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [ratingOpen, ratingSaving]);
@@ -402,6 +459,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
       : Math.round((completedCount / totalLessons) * 100);
 
   function toggleModule(moduleId) {
+    if (savingRef.current) return;
     setActiveModule(moduleId);
 
     const clickedModule = modules.find(
@@ -410,6 +468,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
 
     if (clickedModule && clickedModule.lessons.length > 0) {
       setSelectedLessonId(clickedModule.lessons[0].id);
+      saveProgress(clickedModule.lessons[0].id, completedLessons);
       selectWorkspaceTab("content");
     }
     setExpandedModules((current) =>
@@ -420,6 +479,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
   }
 
   function selectLesson(lesson) {
+    if (savingRef.current) return;
     setSelectedLessonId(lesson.id);
     saveProgress(lesson.id, completedLessons);
     setActiveModule(lesson.moduleId);
@@ -433,17 +493,16 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
   }
 
   function toggleComplete() {
+    if (savingRef.current) return;
     const next = completedLessons.includes(selectedLessonId)
       ? completedLessons.filter((id) => id !== selectedLessonId)
       : [...completedLessons, selectedLessonId];
-    setCompletedLessons(next);
     saveProgress(selectedLessonId, next);
   }
 
   function completeWatchedVideo() {
-    if (completedLessons.includes(selectedLessonId)) return;
+    if (savingRef.current || completedLessons.includes(selectedLessonId)) return;
     const next = [...completedLessons, selectedLessonId];
-    setCompletedLessons(next);
     saveProgress(selectedLessonId, next);
   }
 
@@ -481,7 +540,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
           </button>
 
           <nav className="cc-primary-nav">
-            <a className="cc-nav-link active" href="#trainings">
+            <a className="cc-nav-link active" href="/#trainings">
               <span className="nav-icon">
                 <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m2 10 10-5 10 5-10 5-10-5Z" />
@@ -495,11 +554,30 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
 
           {/* MY ACCOUNT */}
           <div className="cc-sidebar-bottom">
-            <a href="#account" className="cc-account-link">
-              <span className="cc-avatar">MY</span>
+            <a href="/#account" className="cc-account-link">
+              <span className="cc-avatar">{initials}</span>
               <span className="cc-account-text">My Account</span>
               <span className="account-chevron">›</span>
             </a>
+
+            <button
+              className="sidebar-logout-button"
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor" strokeWidth="1.8"
+                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M10 17l5-5-5-5" />
+                <path d="M15 12H3" />
+                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+              </svg>
+              <span>{loggingOut ? "Logging out…" : "Log out"}</span>
+            </button>
+            {logoutError && (
+              <p role="alert" style={{ color: "#fecaca", fontSize: 12, padding: "4px 12px" }}>{logoutError}</p>
+            )}
 
             <div className="cc-sidebar-copyright">
               © 2026 TalentPath IQ
@@ -528,11 +606,6 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                   <span className="cc-breadcrumb-item">{courseTitle}</span>
                   <span className="cc-breadcrumb-separator">/</span>
                   <strong className="cc-breadcrumb-current">REPORTS</strong>
-                  <span className="cc-breadcrumb-item">REPORTS</span>
-                  <span className="cc-breadcrumb-separator">/</span>
-                  <span className="cc-breadcrumb-item">COURSES</span>
-                  <span className="cc-breadcrumb-separator">/</span>
-                  <strong className="cc-breadcrumb-current">{courseTitle}</strong>
                 </>
               ) : (
                 <>
@@ -551,10 +624,10 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
               )}
             </nav>
 
-            {!showRatingSummary && <a href="#my-learning" className="cc-back-learning">
+            {!showRatingSummary && <a href="/#my-learning" className="cc-back-learning">
               ← Back to My Learning
             </a>}
-            {(import.meta.env.DEV || new URLSearchParams(window.location.search).get("programLead") === "1") && (
+            {(currentUser?.isStaff && (import.meta.env.DEV || new URLSearchParams(window.location.search).get("programLead") === "1")) && (
               <button
                 type="button"
                 className="cc-topbar-ratings-button"
@@ -665,7 +738,9 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                   HOME <span>/</span> REPORTS <span>/</span> COURSES <span>/</span> {courseTitle}
                 </div>
                 <div className="cc-rating-summary" aria-label="Ratings and feedback summary">
-                  {!ratingSummary ? (
+                  {!currentUser?.isStaff ? (
+                    <p>Program Lead access required. <a href={`/#course-content/${courseId}/content`}>Back to course</a></p>
+                  ) : !ratingSummary ? (
                     <p>{ratingError || "Loading ratings…"}</p>
                   ) : ratingSummary.count === 0 ? (
                     <div className="cc-ratings-empty-state">No ratings yet</div>
@@ -718,7 +793,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                   <div className="cc-ratings-empty-note"><strong>Empty state:</strong> a course with no ratings shows “No ratings yet”.</div>
                 )}
               </section>
-            ) : courseInfo && (
+            ) : loadState === "ready" && enrolment && courseInfo && (
             <>
             {/* TABS */}
             <div className="cc-tabs">
@@ -905,12 +980,13 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                     </button>
                   </div>
 
+                  {progressError && <p role="alert">{progressError}</p>}
                   {/* LESSON BUTTONS */}
                   <div className="cc-lesson-footer">
                     <button
                       className="cc-action-button previous"
                       onClick={() => goToLesson(-1)}
-                      disabled={selectedIndex === 0}
+                      disabled={progressSaving || selectedIndex === 0}
                     >
                       ← Previous
                     </button>
@@ -918,6 +994,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                     <button
                       className="cc-action-button complete"
                       onClick={toggleComplete}
+                      disabled={progressSaving}
                     >
                       {completedLessons.includes(selectedLessonId)
                         ? "Completed ✓"
@@ -927,7 +1004,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                     <button
                       className="cc-action-button next"
                       onClick={() => goToLesson(1)}
-                      disabled={selectedIndex === allLessons.length - 1}
+                      disabled={progressSaving || selectedIndex === allLessons.length - 1}
                     >
                       Next lesson →
                     </button>
@@ -962,7 +1039,6 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
           </div>
           {ratingOpen && (
             <div className="cc-rating-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeRatingDialog(); }}>
-            <div className="cc-rating-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !ratingSaving) setRatingOpen(false); }}>
               <section className="cc-rating-dialog" role="dialog" aria-modal="true" aria-labelledby="cc-rating-title">
                 <h2 id="cc-rating-title">{savedRating ? "Edit your rating" : `Rate ${courseTitle}`}</h2>
                 <p className="cc-rating-intro">Your rating helps the college improve this course. You can change it later.</p>
@@ -975,8 +1051,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                 <textarea id="cc-rating-comment" maxLength={1000} rows={4} value={ratingComment} onChange={(event) => setRatingComment(event.target.value.slice(0, 1000))} placeholder="What worked well? What could be better?" />
                 <div className="cc-rating-helper"><span>Visible to trainers and Program Leads. Don't include personal information.</span><span>{ratingComment.length} / 1000</span></div>
                 <div className="cc-rating-actions"><button type="button" onClick={closeRatingDialog} disabled={ratingSaving}>Cancel</button><button type="button" className="primary" onClick={submitCourseRating} disabled={!ratingStars || ratingSaving}>{ratingSaving ? "Saving…" : savedRating ? "Save changes" : "Submit rating"}</button></div>
-                <div className="cc-rating-actions"><button type="button" onClick={() => setRatingOpen(false)} disabled={ratingSaving}>Cancel</button><button type="button" className="primary" onClick={submitCourseRating} disabled={!ratingStars || ratingSaving}>{ratingSaving ? "Saving…" : savedRating ? "Save changes" : "Submit rating"}</button></div>
-                {ratingError && <p className="cc-rating-error" role="alert">Couldn't save your rating. Try again.</p>}
+                {ratingError && <p className="cc-rating-error" role="alert">{ratingError}</p>}
               </section>
             </div>
           )}
@@ -984,7 +1059,6 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
             <div className="cc-rating-toast" role="status" aria-live="polite">
               <span className="cc-rating-toast-icon" aria-hidden="true">
                 <Check size={18} strokeWidth={3} />
-                <CheckCircle2 size={24} strokeWidth={2.8} />
               </span>
               <span>Thanks! Your rating has been saved.</span>
             </div>

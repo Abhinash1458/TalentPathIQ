@@ -5,20 +5,24 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, parser_classes, permission_classes
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .models import Course, Enrolment, DiscussionGroup, DiscussionGroupMember, DiscussionPost
-from .demo_students import current_student_id
 
 
 def _student(request):
-    """Resolve the selected demo student for this request (QA switch only)."""
-    return str(current_student_id(request))
+    """Resolve the authenticated student for this request."""
+    return str(request.user.username)
 
 
 def _is_trainer(request):
-    return bool(getattr(settings, "DEMO_TRAINER_ENABLED", False))
+    return bool(
+        settings.DEBUG
+        and getattr(settings, "DEMO_TRAINER_ENABLED", False)
+        and request.user.is_authenticated
+        and request.user.is_staff
+    )
 
 
 def _enrolled(course_id, request):
@@ -65,7 +69,7 @@ def _visible_group_queryset(course_id, request):
 
 
 @api_view(["GET", "POST"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def discussion_groups(request, course_id):
     if not _enrolled(course_id, request):
         return Response({"detail": "Course enrolment required."}, status=403)
@@ -97,7 +101,7 @@ def discussion_groups(request, course_id):
 
 
 @api_view(["POST", "GET"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def discussion_group_members(request, group_id):
     group = DiscussionGroup.objects.filter(pk=group_id).first()
     if not group or not _enrolled(group.course_id, request):
@@ -126,7 +130,7 @@ def discussion_group_members(request, group_id):
 
 
 @api_view(["POST"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def discussion_group_membership(request, group_id, action):
     group = DiscussionGroup.objects.filter(pk=group_id).first()
     if not group or not _enrolled(group.course_id, request):
@@ -145,7 +149,7 @@ def discussion_group_membership(request, group_id, action):
 
 
 @api_view(["PATCH", "DELETE"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def discussion_group_detail(request, group_id):
     group = DiscussionGroup.objects.filter(pk=group_id).first()
     if not group or not _enrolled(group.course_id, request):
@@ -168,7 +172,7 @@ def discussion_group_detail(request, group_id):
 
 
 @api_view(["GET", "POST"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser, JSONParser])
 def discussion_posts(request, course_id):
     if not _enrolled(course_id, request):
@@ -206,13 +210,14 @@ def discussion_posts(request, course_id):
         if uploaded.size > 10 * 1024 * 1024:
             return Response({"detail": "Attachment must not exceed 10 MB."}, status=400)
     post = DiscussionPost.objects.create(course_id=course_id, group=group, parent=parent,
-        author_id=_student(request), author_name="Student", body=body,
+        author_id=_student(request),
+        author_name=request.user.get_full_name().strip() or "Student", body=body,
         attachment=uploaded)
     return Response(_post_data(post, request), status=201)
 
 
 @api_view(["PATCH", "DELETE", "POST"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def discussion_post_detail(request, post_id, action=None):
     post = DiscussionPost.objects.filter(pk=post_id).select_related("group").first()
     if not post or not _enrolled(post.course_id, request):
@@ -220,9 +225,11 @@ def discussion_post_detail(request, post_id, action=None):
     if post.group_id and not _group_member(post.group, request):
         return Response({"detail": "Group membership required."}, status=403)
     if action in ("remove", "pin"):
+        if request.method != "POST":
+            return Response(status=405)
         if not _is_trainer(request): return Response({"detail": "Trainer role required."}, status=403)
         if action == "remove":
-            post.status, post.removed_by = "removed", "demo-trainer"
+            post.status, post.removed_by = "removed", _student(request)
             post.pinned = False
             post.pinned_at = None
             post.save(update_fields=["status", "removed_by", "pinned", "pinned_at"])

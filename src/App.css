@@ -715,6 +715,16 @@ button {
   cursor: not-allowed;
 }
 
+.pagination {
+  flex-wrap: wrap;
+}
+
+.pagination-controls {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
 /* COURSE DETAILS PAGE */
 
 .detail-page-heading {
@@ -1291,3 +1301,64 @@ button {
 /* My Learning navigation CTA */
 .catalogue-my-learning-btn { background: #2563eb; color: #fff; border-color: #2563eb; }
 .catalogue-my-learning-btn:hover { background: #1d4ed8; border-color: #1d4ed8; }
+
+
+/* SIDEBAR LOGOUT BUTTON */
+
+.sidebar .sidebar-logout-button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 16px;
+  margin: 5px 0 8px;
+
+  border: none;
+  border-radius: 10px;
+
+  background: transparent;
+  color: #cbd5e1;
+
+  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+
+  cursor: pointer;
+  flex-shrink: 0;
+
+  transition: background 0.2s ease,
+              color 0.2s ease;
+}
+
+/* LOGOUT ICON */
+
+.sidebar .sidebar-logout-button svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* HOVER EFFECT */
+
+.sidebar .sidebar-logout-button:hover:not(:disabled) {
+  background: #1e293b;
+  color: #ffffff;
+}
+
+/* FOCUS STATE */
+
+.sidebar .sidebar-logout-button:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+/* DISABLED STATE */
+
+.sidebar .sidebar-logout-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

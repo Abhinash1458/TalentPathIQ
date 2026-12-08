@@ -89,10 +89,50 @@ export default function Discussion({ courseId, apiBaseUrl = "/api" }) {
 
 
   const request = useCallback(async (path, options = {}) => {
+    const method = (options.method || "GET").toUpperCase();
+    const headers = new Headers(options.headers || {});
+    headers.set("Accept", "application/json");
+
+    if (options.body instanceof FormData) {
+      headers.delete("Content-Type");
+    } else if (options.body) {
+      headers.set("Content-Type", "application/json");
+    }
+
+    async function checkSession(response) {
+      if (response.status !== 401 && response.status !== 403) return;
+      const session = await fetch(`${apiBaseUrl}/me/`, {
+        credentials: "include",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      if (session.status === 401 || session.status === 403) {
+        window.location.replace("/home.html");
+        throw new Error("Your session has expired. Please sign in again.");
+      }
+    }
+
+    if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+      const csrfResponse = await fetch(`${apiBaseUrl}/csrf/`, {
+        credentials: "include",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      await checkSession(csrfResponse);
+      if (!csrfResponse.ok) throw new Error("Unable to retrieve CSRF token.");
+      const csrf = await csrfResponse.json();
+      if (!csrf.csrfToken) throw new Error("CSRF token is missing.");
+      headers.set("X-CSRFToken", csrf.csrfToken);
+    }
+
     const response = await fetch(`${apiBaseUrl}${path}`, {
       ...options,
-      headers: options.body instanceof FormData ? (options.headers || {}) : { Accept: "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) },
+      method,
+      credentials: "include",
+      cache: "no-store",
+      headers,
     });
+    await checkSession(response);
     if (response.status === 204) return null;
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.detail || `Request failed (${response.status})`);
@@ -235,7 +275,7 @@ export default function Discussion({ courseId, apiBaseUrl = "/api" }) {
 
   async function submitPost(parentId = null) {
     const text = parentId ? replyDrafts[parentId] || "" : draft;
-    if (!text.trim() && !attachment) return;
+    if (busy || (!text.trim() && (parentId || !attachment))) return;
     setBusy(true);
     try {
       const body = new FormData();
@@ -318,7 +358,7 @@ export default function Discussion({ courseId, apiBaseUrl = "/api" }) {
 
   async function managePost(post, action, body) {
     try {
-      const path = action === "edit" ? `/discussion/posts/${post.id}` : `/discussion/posts/${post.id}${action ? `/${action}` : ""}`;
+      const path = action === "edit" || action === "delete" ? `/discussion/posts/${post.id}` : `/discussion/posts/${post.id}${action ? `/${action}` : ""}`;
       await request(path, { method: action === "edit" ? "PATCH" : action === "delete" ? "DELETE" : "POST", ...(action === "edit" ? { body: JSON.stringify({ body }) } : { body: JSON.stringify({}) }) });
       setMenuPost(null); setEditingPost(null); await loadPosts();
     } catch (err) { setError(err.message); }
