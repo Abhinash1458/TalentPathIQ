@@ -1,5 +1,6 @@
 import json
 
+from django.conf import settings
 from django.contrib.auth import (
     authenticate,
     get_user_model,
@@ -34,6 +35,8 @@ def get_user_data(user):
         "name": user.get_full_name() or user.username,
         "email": user.email,
         "isStaff": user.is_staff,
+        # Same rule as CourseViewSet._summary_allowed (Lead View reports).
+        "canViewReports": bool(settings.DEBUG and user.is_staff),
         "enrolledCourses": Enrolment.objects.filter(
             student_id=user.username
         ).count(),

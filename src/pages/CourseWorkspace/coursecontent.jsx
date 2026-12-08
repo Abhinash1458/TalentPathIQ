@@ -370,7 +370,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
   }, [ratingToast]);
 
   useEffect(() => {
-    if (!showRatingSummary || !courseId || loadState !== "ready" || !currentUser?.isStaff) return;
+    if (!showRatingSummary || !courseId || loadState !== "ready" || !currentUser?.canViewReports) return;
     setRatingSummary(null);
     setRatingError("");
     const params = new URLSearchParams({ sort: feedbackSort, page: String(feedbackPage) });
@@ -383,7 +383,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
       const [summary, feedback] = await Promise.all([summaryResponse.json(), feedbackResponse.json()]);
       setRatingSummary(summary); setRatingFeedback(feedback.results || []); setFeedbackTotalPages(feedback.totalPages || 1);
     }).catch((error) => setRatingError(error.message));
-  }, [apiBaseUrl, courseId, showRatingSummary, feedbackSort, feedbackStars, feedbackPage, loadState, currentUser?.isStaff]);
+  }, [apiBaseUrl, courseId, showRatingSummary, feedbackSort, feedbackStars, feedbackPage, loadState, currentUser?.canViewReports]);
 
   async function submitCourseRating() {
     if (!ratingStars || ratingSaving) return;
@@ -627,7 +627,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
             {!showRatingSummary && <a href="/#my-learning" className="cc-back-learning">
               ← Back to My Learning
             </a>}
-            {(currentUser?.isStaff && (import.meta.env.DEV || new URLSearchParams(window.location.search).get("programLead") === "1")) && (
+            {currentUser?.canViewReports && (
               <button
                 type="button"
                 className="cc-topbar-ratings-button"
@@ -738,7 +738,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                   HOME <span>/</span> REPORTS <span>/</span> COURSES <span>/</span> {courseTitle}
                 </div>
                 <div className="cc-rating-summary" aria-label="Ratings and feedback summary">
-                  {!currentUser?.isStaff ? (
+                  {!currentUser?.canViewReports ? (
                     <p>Program Lead access required. <a href={`/#course-content/${courseId}/content`}>Back to course</a></p>
                   ) : !ratingSummary ? (
                     <p>{ratingError || "Loading ratings…"}</p>

@@ -17,6 +17,18 @@ def make_course(**overrides):
     return Course.objects.create(**fields)
 
 
+TEST_PASSWORD = "Test@12345"
+
+
+def make_user(username, **fields):
+    """Create a user who can log in; their username is their student ID."""
+    from django.contrib.auth import get_user_model
+
+    return get_user_model().objects.create_user(
+        username=username, password=TEST_PASSWORD, **fields
+    )
+
+
 class CourseModelTests(APITestCase):
     def test_str_is_the_title(self):
         course = make_course(title="Advanced SQL")
@@ -168,14 +180,34 @@ class CourseDetailAPITests(APITestCase):
 
 
 class CourseWriteAPITests(APITestCase):
-    """
-    The viewset is a ModelViewSet with AllowAny, so these endpoints are
-    currently open to anonymous writes. These tests pin that behaviour down
-    so that adding authentication later is a deliberate, visible change
-    rather than a silent one.
-    """
+    """Reading courses is public; creating, editing and deleting is admin-only."""
 
-    def test_anonymous_user_can_create(self):
+    def setUp(self):
+        self.admin = make_user("course-admin", is_staff=True)
+        self.client.force_authenticate(self.admin)
+
+    def test_anonymous_user_cannot_create(self):
+        self.client.force_authenticate(None)
+        response = self.client.post(
+            reverse("course-list"),
+            {"title": "Prompt Engineering", "category": "AI/ML",
+             "level": "Intermediate", "description": "Anonymous write."},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(Course.objects.count(), 0)
+
+    def test_student_cannot_delete(self):
+        course = make_course()
+        self.client.force_authenticate(make_user("plain-student"))
+
+        response = self.client.delete(reverse("course-detail", args=[course.pk]))
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(Course.objects.count(), 1)
+
+    def test_admin_can_create(self):
         response = self.client.post(
             reverse("course-list"),
             {
@@ -190,7 +222,7 @@ class CourseWriteAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(Course.objects.count(), 1)
 
-    def test_anonymous_user_can_delete(self):
+    def test_admin_can_delete(self):
         course = make_course()
 
         response = self.client.delete(
@@ -230,18 +262,25 @@ class CourseWriteAPITests(APITestCase):
         self.assertIn("title", response.data)
 
 
-class DemoEnrolmentAPITests(APITestCase):
+class StudentEnrolmentAPITests(APITestCase):
+    """Enrolments always belong to the logged-in student."""
+
     DEMO_STUDENT_ID = "12e24043-258c-449b-b58b-5c6d4e0322c3"
 
     def setUp(self):
-        from django.test import override_settings
-        self.settings_override = override_settings(DEMO_STUDENT_ID=self.DEMO_STUDENT_ID)
-        self.settings_override.enable()
-        self.addCleanup(self.settings_override.disable)
         self.url = reverse("enrolment-list")
         self.course = make_course(title="Python Fundamentals")
+        self.client.force_authenticate(make_user(self.DEMO_STUDENT_ID))
 
-    def test_create_uses_fixed_demo_student_and_returns_defaults(self):
+    def test_anonymous_user_cannot_list_or_enrol(self):
+        self.client.force_authenticate(None)
+
+        self.assertEqual(self.client.get(self.url).status_code, status.HTTP_403_FORBIDDEN)
+        response = self.client.post(self.url, {"courseId": self.course.pk}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Enrolment.objects.exists())
+
+    def test_create_uses_logged_in_student_and_returns_defaults(self):
         response = self.client.post(
             self.url,
             {"courseId": self.course.pk},
@@ -262,7 +301,7 @@ class DemoEnrolmentAPITests(APITestCase):
         self.assertEqual(second.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(Enrolment.objects.count(), 1)
 
-    def test_list_returns_only_fixed_demo_student_enrolments(self):
+    def test_list_returns_only_logged_in_student_enrolments(self):
         Enrolment.objects.create(student_id=self.DEMO_STUDENT_ID, course=self.course)
         other_course = make_course(title="Other Course")
         Enrolment.objects.create(
@@ -276,7 +315,7 @@ class DemoEnrolmentAPITests(APITestCase):
         self.assertEqual(len(response.data), 1)
         self.assertEqual(response.data[0]["courseId"], self.course.pk)
 
-    def test_student_id_from_request_cannot_override_demo_student(self):
+    def test_student_id_from_request_cannot_override_logged_in_student(self):
         response = self.client.post(
             self.url,
             {
@@ -302,6 +341,8 @@ from django.core.management import CommandError, call_command  # noqa: E402
 from django.test import override_settings  # noqa: E402
 
 from .management.commands.seed_demo_students import (  # noqa: E402
+    PASSWORD as DEMO_PASSWORD,
+    PROGRAM_LEAD,
     SHARED_COURSES,
     STUDENTS,
     email_for,
@@ -310,6 +351,7 @@ from .management.commands.seed_demo_students import (  # noqa: E402
 
 ARAV_ID = student_id_for(email_for("Aarav", "Sharma"))
 NEHA_ID = student_id_for(email_for("Neha", "Joshi"))
+ANANYA_ID = student_id_for(email_for("Ananya", "Iyer"))
 
 
 @override_settings(DEMO_STUDENT_SWITCH=True)
@@ -332,18 +374,39 @@ class DemoStudentSwitchTests(APITestCase):
         call_command("seed_demo_students", stdout=io.StringIO())
         self.assertEqual(Enrolment.objects.filter(student_id=ARAV_ID).count(), len(SHARED_COURSES))
 
-    def test_header_switches_the_student(self):
-        response = self.client.get("/api/enrolments/", HTTP_X_DEMO_STUDENT=ARAV_ID)
+    def test_seed_creates_a_staff_program_lead(self):
+        lead = get_user_model().objects.get(email=email_for(*PROGRAM_LEAD))
+        self.assertTrue(lead.is_staff)
+        self.assertFalse(lead.is_superuser)
+        self.assertFalse(lead.groups.filter(name="Demo students").exists())
+        self.assertTrue(lead.check_password(DEMO_PASSWORD))
+        self.assertEqual(Enrolment.objects.filter(student_id=lead.username).count(), len(SHARED_COURSES))
+
+    def test_demo_student_can_log_in_with_email(self):
+        response = self.client.post(
+            "/api/login/",
+            {"identifier": email_for("Aarav", "Sharma"), "password": DEMO_PASSWORD},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()["user"]["studentId"], ARAV_ID)
+
+    def test_logged_in_student_sees_own_enrolments(self):
+        self.client.force_authenticate(get_user_model().objects.get(username=ARAV_ID))
+        response = self.client.get("/api/enrolments/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         rows = response.data["results"] if isinstance(response.data, dict) else response.data
         self.assertEqual({r["studentId"] for r in rows}, {ARAV_ID})
 
-    def test_unknown_header_falls_back_to_the_default(self):
-        response = self.client.get("/api/demo-students/", HTTP_X_DEMO_STUDENT="not-a-demo-student")
-        self.assertEqual(response.data["current"], settings.DEMO_STUDENT_ID)
+    def test_header_cannot_override_logged_in_student(self):
+        self.client.force_authenticate(get_user_model().objects.get(username=ARAV_ID))
+        response = self.client.get("/api/enrolments/", HTTP_X_DEMO_STUDENT=ANANYA_ID)
+        rows = response.data["results"] if isinstance(response.data, dict) else response.data
+        self.assertEqual({r["studentId"] for r in rows}, {ARAV_ID})
 
     def test_lists_demo_students(self):
-        response = self.client.get("/api/demo-students/", HTTP_X_DEMO_STUDENT=ARAV_ID)
+        self.client.force_authenticate(get_user_model().objects.get(username=ARAV_ID))
+        response = self.client.get("/api/demo-students/", HTTP_X_DEMO_STUDENT=NEHA_ID)
         self.assertEqual(response.data["current"], ARAV_ID)
         self.assertEqual(len(response.data["students"]), len(STUDENTS) + 1)
 
@@ -352,11 +415,10 @@ class DemoStudentSwitchTests(APITestCase):
 class DemoStudentSwitchOffTests(APITestCase):
     """Production: the header is ignored and nothing is exposed."""
 
-    def test_header_is_ignored(self):
-        Enrolment.objects.create(student_id=settings.DEMO_STUDENT_ID, course=make_course())
+    def test_header_does_not_grant_access(self):
+        Enrolment.objects.create(student_id=ARAV_ID, course=make_course())
         response = self.client.get("/api/enrolments/", HTTP_X_DEMO_STUDENT=ARAV_ID)
-        rows = response.data["results"] if isinstance(response.data, dict) else response.data
-        self.assertEqual({r["studentId"] for r in rows}, {settings.DEMO_STUDENT_ID})
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_list_is_hidden(self):
         self.assertEqual(self.client.get("/api/demo-students/").status_code, status.HTTP_404_NOT_FOUND)
@@ -385,7 +447,13 @@ class DiscussionMultiUserAccessTests(APITestCase):
         self.posts_url = f"/api/courses/{self.course.pk}/discussion/posts"
 
     def as_student(self, student_id):
-        return {"HTTP_X_DEMO_STUDENT": student_id}
+        """Log the test client in as this demo student for the next request.
+
+        Returns no extra request kwargs; used as ``**self.as_student(id)`` so
+        each call reads as the student it runs as.
+        """
+        self.client.force_authenticate(get_user_model().objects.get(username=student_id))
+        return {}
 
     def create_group(self, name, visibility, student_id=ARAV_ID):
         response = self.client.post(
@@ -496,12 +564,18 @@ from django.test import override_settings  # noqa: E402
 from .models import CourseRating  # noqa: E402
 
 
-@override_settings(DEMO_STUDENT_ID="demo-rating-student")
 class CourseRatingAPITests(APITestCase):
     def setUp(self):
         self.course = make_course()
-        Enrolment.objects.create(student_id="demo-rating-student", course=self.course)
+        self.student = make_user("rating-student")
+        Enrolment.objects.create(student_id=self.student.username, course=self.course)
         self.url = reverse("course-rating", kwargs={"pk": self.course.pk})
+        self.client.force_authenticate(self.student)
+
+    def test_anonymous_user_cannot_rate(self):
+        self.client.force_authenticate(None)
+        response = self.client.put(self.url, {"stars": 5, "comment": ""}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_enrolled_student_can_create_rating(self):
         response = self.client.put(self.url, {"stars": 4, "comment": "Helpful course"}, format="json")
@@ -532,3 +606,122 @@ class CourseRatingAPITests(APITestCase):
     def test_rating_get_returns_404_until_rated(self):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+
+# =========================================================
+# LOGIN, SESSION AND CSRF (TPIQ-23)
+# =========================================================
+
+from rest_framework.test import APIClient  # noqa: E402
+
+
+class LoginAPITests(APITestCase):
+    def setUp(self):
+        self.user = make_user(
+            "login-student", email="login.student@example.com",
+            first_name="Login", last_name="Student",
+        )
+
+    def login(self, identifier, password=TEST_PASSWORD, client=None, **extra):
+        return (client or self.client).post(
+            "/api/login/", {"identifier": identifier, "password": password},
+            format="json", **extra,
+        )
+
+    def test_login_with_email_or_username_starts_a_session(self):
+        for identifier in ("LOGIN.STUDENT@example.com", "login-student"):
+            response = self.login(identifier)
+            self.assertEqual(response.status_code, status.HTTP_200_OK, identifier)
+            self.assertEqual(response.json()["user"]["studentId"], "login-student")
+
+        me = self.client.get("/api/me/")
+        self.assertEqual(me.status_code, status.HTTP_200_OK)
+        self.assertEqual(me.json()["user"]["name"], "Login Student")
+
+    def test_wrong_password_and_unknown_user_get_the_same_401(self):
+        wrong = self.login("login-student", password="wrong")
+        unknown = self.login("nobody@example.com")
+        self.assertEqual(wrong.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(unknown.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(wrong.json(), unknown.json())
+
+    def test_inactive_user_cannot_log_in(self):
+        self.user.is_active = False
+        self.user.save()
+        self.assertEqual(self.login("login-student").status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_me_requires_a_session(self):
+        self.assertEqual(self.client.get("/api/me/").status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_logout_ends_the_session(self):
+        self.login("login-student")
+        self.assertEqual(self.client.post("/api/logout/").status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get("/api/me/").status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_login_requires_the_csrf_token(self):
+        client = APIClient(enforce_csrf_checks=True)
+
+        blocked = self.login("login-student", client=client)
+        self.assertEqual(blocked.status_code, status.HTTP_403_FORBIDDEN)
+
+        token = client.get("/api/csrf/").json()["csrfToken"]
+        allowed = self.login("login-student", client=client, HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK)
+
+    def test_writes_from_a_session_require_the_csrf_token(self):
+        client = APIClient(enforce_csrf_checks=True)
+        token = client.get("/api/csrf/").json()["csrfToken"]
+        self.login("login-student", client=client, HTTP_X_CSRFTOKEN=token)
+        course = make_course()
+
+        blocked = client.post("/api/enrolments/", {"courseId": course.pk}, format="json")
+        self.assertEqual(blocked.status_code, status.HTTP_403_FORBIDDEN)
+
+        token = client.get("/api/csrf/").json()["csrfToken"]
+        allowed = client.post(
+            "/api/enrolments/", {"courseId": course.pk}, format="json",
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(allowed.status_code, status.HTTP_201_CREATED)
+
+
+# =========================================================
+# LEAD VIEW (course ratings report, TPIQ-61)
+# =========================================================
+
+class LeadViewAccessTests(APITestCase):
+    def setUp(self):
+        self.course = make_course()
+        self.summary_url = f"/api/courses/{self.course.pk}/ratings/summary/"
+        self.feedback_url = f"/api/courses/{self.course.pk}/ratings/"
+        self.lead = make_user("program-lead", is_staff=True)
+        self.student = make_user("report-student")
+
+    @override_settings(DEBUG=True)
+    def test_staff_can_open_reports_in_dev_and_qa(self):
+        self.client.force_authenticate(self.lead)
+        self.assertEqual(self.client.get(self.summary_url).status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get(self.feedback_url).status_code, status.HTTP_200_OK)
+        # /api/me/ is a plain Django view, so it needs a real session login.
+        self.client.force_authenticate(None)
+        self.client.login(username="program-lead", password=TEST_PASSWORD)
+        self.assertTrue(self.client.get("/api/me/").json()["user"]["canViewReports"])
+
+    @override_settings(DEBUG=True)
+    def test_students_cannot_open_reports(self):
+        self.client.force_authenticate(self.student)
+        self.assertEqual(self.client.get(self.summary_url).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.get(self.feedback_url).status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(None)
+        self.client.login(username="report-student", password=TEST_PASSWORD)
+        self.assertFalse(self.client.get("/api/me/").json()["user"]["canViewReports"])
+
+    @override_settings(DEBUG=False)
+    def test_reports_stay_off_in_production_even_for_staff(self):
+        self.client.force_authenticate(self.lead)
+        self.assertEqual(self.client.get(self.summary_url).status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(None)
+        self.client.login(username="program-lead", password=TEST_PASSWORD)
+        self.assertFalse(self.client.get("/api/me/").json()["user"]["canViewReports"])
