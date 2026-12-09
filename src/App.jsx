@@ -32,6 +32,68 @@ function GraduationCap() {
 function App() {
   const API_BASE_URL = `${(import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "")}/api`;
 
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
+  const initials = (currentUser?.name || currentUser?.email || "")
+    .trim().split(/\s+/).filter(Boolean).slice(0, 2)
+    .map(part => part[0].toUpperCase()).join("") || "…";
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadUser() {
+      try {
+        const response = await fetch(`${API_BASE_URL}/me/`, {
+          credentials: "include", cache: "no-store",
+        });
+        if (response.status === 401) {
+          if (!cancelled) window.location.replace("/home.html");
+          return;
+        }
+        if (!response.ok) throw new Error(`Account API: HTTP ${response.status}`);
+        const data = await response.json();
+        if (!data.success || !data.user) throw new Error("Unable to verify account.");
+        if (!cancelled) setCurrentUser(data.user);
+      } catch (error) {
+        if (!cancelled) setAuthError(error.message);
+      } finally {
+        if (!cancelled) setAuthLoading(false);
+      }
+    }
+    loadUser();
+    return () => { cancelled = true; };
+  }, [API_BASE_URL]);
+
+  async function getCsrfToken() {
+    const response = await fetch(`${API_BASE_URL}/csrf/`, {
+      credentials: "include", cache: "no-store",
+    });
+    if (!response.ok) throw new Error("Unable to obtain CSRF token.");
+    const data = await response.json();
+    if (!data.csrfToken) throw new Error("Missing CSRF token.");
+    return data.csrfToken;
+  }
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      const token = await getCsrfToken();
+      const response = await fetch(`${API_BASE_URL}/logout/`, {
+        method: "POST", credentials: "include",
+        headers: { "X-CSRFToken": token },
+      });
+      if (!response.ok) throw new Error("Logout failed. Please try again.");
+      setCurrentUser(null);
+      setEnrolments([]);
+      window.location.replace("/home.html");
+    } catch (error) {
+      setToast(error.message);
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
   const [courses, setCourses] = useState([]);
   const [coursesLoading, setCoursesLoading] = useState(true);
   const [coursesError, setCoursesError] = useState("");
@@ -235,7 +297,7 @@ function App() {
         setCoursesError("");
 
         const response = await fetch(
-          `${API_BASE_URL}/courses/`
+          `${API_BASE_URL}/courses/`, { credentials: "include" }
         );
 
         if (!response.ok) {
@@ -354,8 +416,17 @@ function App() {
     async function loadEnrolments() {
       try {
         const response = await fetch(
-          `${API_BASE_URL}/enrolments/`
+          `${API_BASE_URL}/enrolments/`,
+          {
+            method: "GET",
+            credentials: "include",
+          }
         );
+
+        if (response.status === 401 || response.status === 403) {
+          window.location.replace("/home.html");
+          return;
+        }
 
         if (!response.ok) {
           throw new Error(
@@ -367,7 +438,7 @@ function App() {
 
         if (!cancelled) {
           setEnrolments(
-            Array.isArray(records) ? records : []
+            Array.isArray(records) ? records : records.results || []
           );
         }
       } catch (error) {
@@ -653,11 +724,14 @@ function App() {
     try {
       const requestUrl = `${API_BASE_URL}/enrolments/`;
 
+      const csrfToken = await getCsrfToken();
       const response = await fetch(requestUrl, {
         method: "POST",
+        credentials: "include",
 
         headers: {
           "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken,
           Accept: "application/json",
         },
 
@@ -691,11 +765,15 @@ function App() {
 
       if (response.status === 409) {
         const refresh = await fetch(
-          `${API_BASE_URL}/enrolments/`
+          `${API_BASE_URL}/enrolments/`,
+          {
+             credentials: "include",
+          }
         );
 
         if (refresh.ok) {
-          setEnrolments(await refresh.json());
+          const data = await refresh.json();
+          setEnrolments(Array.isArray(data) ? data : data.results || []);
         }
 
         setEnrolmentDialogOpen(false);
@@ -786,11 +864,19 @@ function App() {
     setToast(`Opening ${course.title}…`);
   }
 
+  if (authLoading || !currentUser) {
+    return <div className="empty-state" role="status">
+      <p>{authError || "Verifying your account…"}</p>
+      {authError && <button className="btn btn-primary" onClick={() => window.location.reload()}>Retry</button>}
+    </div>;
+  }
+
   // MY LEARNING PAGE
 
   if (page === "my-learning") {
     return (
       <MyLearning
+        currentUser={currentUser}
         apiBaseUrl={API_BASE_URL}
         catalogueCount={courses.length}
         onBackToTrainings={() => navigate("trainings")}
@@ -814,6 +900,7 @@ function App() {
   if (page === "course-content") {
     return (
       <CourseContent
+        currentUser={currentUser}
         course={selectedCourse}
         apiBaseUrl={API_BASE_URL}
       />
@@ -893,11 +980,27 @@ function App() {
             type="button"
             onClick={() => navigate("account")}
           >
-            <span className="account-avatar">MY</span>
+            <span className="account-avatar">{initials}</span>
 
             <span>My Account</span>
 
             <span className="account-chevron">›</span>
+          </button>
+
+          <button
+            className="sidebar-logout-button"
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24"
+              fill="none" stroke="currentColor" strokeWidth="1.8"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M10 17l5-5-5-5" />
+              <path d="M15 12H3" />
+              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+            </svg>
+            <span>{loggingOut ? "Logging out…" : "Log out"}</span>
           </button>
 
           <div className="sidebar-copyright">
@@ -1855,19 +1958,12 @@ function App() {
 
               <div className="account-placeholder">
                 <div className="account-avatar large">
-                  MY
+                  {initials}
                 </div>
-
-                <h2>Student Account</h2>
-
-                <p>
-                  Your account details will be available
-                  here.
-                </p>
-
-                <span className="status-tag backlog">
-                  Profile settings coming soon
-                </span>
+                <h2>{currentUser.name || currentUser.email}</h2>
+                <p>{currentUser.email}</p>
+                <p>Role: {currentUser.isStaff ? "Staff" : "Student"}</p>
+                <p>Enrolled courses: {enrolmentsLoaded ? enrolledCourses.length : "Loading…"}</p>
               </div>
             </section>
           )}

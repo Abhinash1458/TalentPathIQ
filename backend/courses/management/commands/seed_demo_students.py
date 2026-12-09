@@ -46,6 +46,11 @@ STUDENTS = [
     ("Neha", "Joshi", False),
 ]
 
+# Staff account for Lead View (course ratings report) and discussion
+# moderation, which need is_staff. Enrolled in SHARED_COURSES so it can open
+# their course pages. Not a superuser, and not in the "Demo students" group.
+PROGRAM_LEAD = ("Program", "Lead")
+
 
 def email_for(first, last):
     return f"{first}.{last}@{EMAIL_DOMAIN}".lower()
@@ -96,7 +101,22 @@ class Command(BaseCommand):
                 for course in courses.values():
                     Enrolment.objects.get_or_create(student_id=student_id, course=course)
 
+        first, last = PROGRAM_LEAD
+        email = email_for(first, last)
+        lead, created = User.objects.get_or_create(
+            username=student_id_for(email),
+            defaults={"email": email, "first_name": first, "last_name": last},
+        )
+        if created:
+            lead.set_password(PASSWORD)
+        lead.email, lead.first_name, lead.last_name = email, first, last
+        lead.is_active, lead.is_staff, lead.is_superuser = True, True, False
+        lead.save()
+        for course in courses.values():
+            Enrolment.objects.get_or_create(student_id=lead.username, course=course)
+
         self.stdout.write(
             f"[demo] {len(rows)} demo students ready, "
-            f"{sum(1 for r in rows if r[4])} enrolled in {len(courses)} shared courses"
+            f"{sum(1 for r in rows if r[4])} enrolled in {len(courses)} shared courses; "
+            f"staff account {email}"
         )

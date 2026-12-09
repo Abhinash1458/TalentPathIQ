@@ -1,0 +1,837 @@
+
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+
+/* =================================
+   GLOBAL RESET
+================================= */
+
+body {
+  margin: 0;
+}
+
+.tpiq-home-page,
+.tpiq-home-page * {
+  box-sizing: border-box;
+}
+
+.tpiq-home-page {
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+
+  margin: 0;
+  padding: 0;
+
+  display: grid;
+  grid-template-columns: 53% 47%;
+
+  background: #f2f8fa;
+  color: #0c1a2b;
+
+  font-family: "Plus Jakarta Sans", sans-serif;
+}
+
+/* =================================
+   LEFT SECTION
+================================= */
+
+.tpiq-home-left {
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  padding: 30px 7% 24px;
+
+  background:
+    radial-gradient(
+      ellipse at top right,
+      rgba(103, 215, 236, 0.27),
+      transparent 60%
+    ),
+    radial-gradient(
+      ellipse at bottom left,
+      rgba(96, 165, 250, 0.23),
+      transparent 55%
+    ),
+    linear-gradient(
+      135deg,
+      #eff8fc 0%,
+      #e5f8fb 55%,
+      #effbfc 100%
+    );
+
+  border-right: 1px solid #e2edf3;
+}
+
+/* =================================
+   HEADER AND BRAND
+================================= */
+
+.tpiq-home-header {
+  width: 100%;
+  margin-bottom: 30px;
+}
+
+.tpiq-home-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+
+  color: inherit;
+  text-decoration: none;
+}
+
+.tpiq-home-logo {
+  width: 44px;
+  height: 44px;
+
+  object-fit: contain;
+
+  border-radius: 11px;
+  flex-shrink: 0;
+
+  box-shadow:
+    0 5px 15px rgba(15, 23, 42, 0.12);
+}
+
+.tpiq-home-brand-title {
+  font-family: "Inter", sans-serif;
+
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+
+  color: #0c1a2b;
+  white-space: nowrap;
+}
+
+.tpiq-home-iq {
+  font-weight: 800;
+
+  background: linear-gradient(
+    135deg,
+    #2563eb,
+    #06b6d4
+  );
+
+  color: #0891b2;
+
+  -webkit-background-clip: text;
+  background-clip: text;
+
+  -webkit-text-fill-color: transparent;
+}
+
+/* =================================
+   PLATFORM INTRODUCTION
+================================= */
+
+.tpiq-home-intro {
+  width: 100%;
+  max-width: 650px;
+}
+
+.tpiq-home-platform-label {
+  display: inline-block;
+
+  margin-bottom: 14px;
+
+  font-family: "Inter", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+
+  color: #087caf;
+}
+
+/* MAIN HEADING */
+
+.tpiq-home-heading {
+  margin: 0 0 16px;
+
+  font-size: clamp(36px, 3vw, 48px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -1.8px;
+
+  color: #0c1a2b;
+}
+
+.tpiq-home-heading span {
+  display: block;
+
+  background: linear-gradient(
+    100deg,
+    #1d4ed8 0%,
+    #0875bd 45%,
+    #0891b2 100%
+  );
+
+  color: #087caf;
+
+  -webkit-background-clip: text;
+  background-clip: text;
+
+  -webkit-text-fill-color: transparent;
+}
+
+/* PLATFORM DESCRIPTION */
+
+.tpiq-home-description {
+  max-width: 600px;
+  margin: 0;
+
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.65;
+
+  color: #475569;
+}
+
+/* =================================
+   FEATURE CARDS
+================================= */
+
+.tpiq-home-features {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  width: 100%;
+  max-width: 570px;
+
+  margin-top: 26px;
+  margin-bottom: 22px;
+}
+
+.tpiq-home-feature-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  width: 100%;
+  min-height: 76px;
+
+  padding: 13px 16px;
+
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 17px;
+
+  background: rgba(255, 255, 255, 0.85);
+
+  box-shadow:
+    0 5px 15px rgba(15, 23, 42, 0.05);
+
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.tpiq-home-feature-card:hover {
+  transform: translateY(-2px);
+
+  box-shadow:
+    0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+/* FEATURE ICON */
+
+.tpiq-home-feature-icon {
+  width: 45px;
+  height: 45px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  border-radius: 12px;
+
+  background: linear-gradient(
+    135deg,
+    #1d4ed8 0%,
+    #0875bd 50%,
+    #06b6d4 100%
+  );
+
+  color: #ffffff;
+
+  box-shadow:
+    0 4px 12px rgba(8, 145, 178, 0.17);
+}
+
+/* FEATURE CONTENT */
+
+.tpiq-home-feature-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.tpiq-home-feature-content h3 {
+  margin: 0 0 5px;
+
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+
+  color: #0c1a2b;
+}
+
+.tpiq-home-feature-content p {
+  margin: 0;
+
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+
+  color: #64748b;
+}
+
+/* =================================
+   LEFT FOOTER
+================================= */
+
+.tpiq-home-footer {
+  margin-top: auto;
+  padding-top: 8px;
+
+  font-family: "Inter", sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+
+  color: #64748b;
+}
+
+/* =================================
+   RIGHT SECTION
+================================= */
+
+.tpiq-home-right {
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 35px 40px;
+
+  background: #f2f8fa;
+}
+
+/* =================================
+   LOGIN CARD
+================================= */
+
+.tpiq-home-login-card {
+  width: 100%;
+  max-width: 440px;
+
+  margin: 0 auto;
+  padding: 0;
+
+  background: transparent;
+
+  border: none;
+  box-shadow: none;
+}
+
+/* =================================
+   LOGIN INTRODUCTION
+================================= */
+
+.tpiq-home-login-intro {
+  margin-bottom: 32px;
+}
+
+.tpiq-home-welcome-label {
+  display: inline-block;
+
+  margin-bottom: 12px;
+
+  font-family: "Inter", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+
+  color: #087caf;
+}
+
+.tpiq-home-login-intro h2 {
+  margin: 0 0 10px;
+
+  font-size: clamp(25px, 2.1vw, 32px);
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -1px;
+
+  color: #0c1a2b;
+}
+
+.tpiq-home-login-intro p {
+  margin: 0;
+
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.7;
+
+  color: #64748b;
+}
+
+/* =================================
+   LOGIN FORM
+================================= */
+
+.tpiq-home-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+
+  width: 100%;
+}
+
+/* =================================
+   FORM FIELDS
+================================= */
+
+.tpiq-home-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tpiq-home-form-group label {
+  font-family: "Inter", sans-serif;
+
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+
+  color: #334155;
+}
+
+/* INPUT FIELD */
+
+.tpiq-home-form-group input {
+  display: block;
+
+  width: 100%;
+  height: 49px;
+
+  padding: 0 16px;
+
+  border: 1px solid transparent;
+  border-radius: 12px;
+  outline: none;
+
+  background: #e7eefb;
+  color: #0c1a2b;
+
+  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.tpiq-home-form-group input::placeholder {
+  color: #8492a6;
+  opacity: 1;
+}
+
+.tpiq-home-form-group input:focus {
+  border-color: #0891b2;
+
+  box-shadow:
+    0 0 0 3px rgba(8, 145, 178, 0.10);
+}
+
+/* =================================
+   PASSWORD VISIBILITY
+================================= */
+
+.tpiq-home-password-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.tpiq-home-password-wrapper input {
+  padding-right: 48px;
+}
+
+.tpiq-home-password-toggle {
+  position: absolute;
+
+  top: 50%;
+  right: 12px;
+
+  transform: translateY(-50%);
+
+  width: 32px;
+  height: 32px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0;
+
+  border: none;
+  border-radius: 6px;
+
+  background: transparent;
+  color: #64748b;
+
+  cursor: pointer;
+}
+
+.tpiq-home-password-toggle:hover {
+  color: #0891b2;
+}
+
+.tpiq-home-password-toggle:focus-visible {
+  outline: 2px solid #0891b2;
+  outline-offset: 2px;
+}
+
+/* =================================
+   BROWSER AUTOFILL
+================================= */
+
+.tpiq-home-form-group input:-webkit-autofill,
+.tpiq-home-form-group input:-webkit-autofill:hover,
+.tpiq-home-form-group input:-webkit-autofill:focus {
+  -webkit-box-shadow:
+    0 0 0 1000px #e7eefb inset;
+
+  -webkit-text-fill-color: #0c1a2b;
+}
+
+/* =================================
+   SIGN IN BUTTON
+================================= */
+
+.tpiq-home-login-button {
+  width: 100%;
+  min-height: 55px;
+
+  margin-top: 8px;
+  padding: 14px 24px;
+
+  border: none;
+  border-radius: 50px;
+
+  background: linear-gradient(
+    100deg,
+    #1d4ed8 0%,
+    #0875bd 45%,
+    #06b6d4 100%
+  );
+
+  color: #ffffff;
+
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+
+  cursor: pointer;
+
+  box-shadow:
+    0 10px 25px rgba(8, 145, 178, 0.20);
+
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.tpiq-home-login-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+
+  box-shadow:
+    0 14px 30px rgba(8, 145, 178, 0.28);
+}
+
+.tpiq-home-login-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.tpiq-home-login-button:focus-visible {
+  outline: 3px solid #7dd3fc;
+  outline-offset: 4px;
+}
+
+/* =================================
+   VALIDATION MESSAGES
+================================= */
+
+.tpiq-home-error {
+  padding: 12px 15px;
+
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+
+  background: #fef2f2;
+  color: #dc2626;
+
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.tpiq-home-success {
+  padding: 12px 15px;
+
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+
+  background: #f0fdf4;
+  color: #15803d;
+
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* =================================
+   DISABLED STATES
+================================= */
+
+.tpiq-home-login-button:disabled,
+.tpiq-home-form-group input:disabled,
+.tpiq-home-password-toggle:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* =================================
+   RESPONSIVE DESIGN - SMALL DESKTOP
+================================= */
+
+@media (max-width: 1200px) {
+
+  .tpiq-home-left {
+    padding: 28px 6% 24px;
+  }
+
+  .tpiq-home-header {
+    margin-bottom: 28px;
+  }
+
+  .tpiq-home-heading {
+    font-size: 42px;
+  }
+
+  .tpiq-home-description {
+    font-size: 15px;
+  }
+
+  .tpiq-home-right {
+    padding: 35px 32px;
+  }
+
+  .tpiq-home-feature-card {
+    padding: 13px 14px;
+  }
+}
+
+/* =================================
+   COMPACT DESKTOP SCREENS
+================================= */
+
+@media (min-width: 901px) and (max-height: 800px) {
+
+  .tpiq-home-left {
+    padding-top: 24px;
+    padding-bottom: 20px;
+  }
+
+  .tpiq-home-header {
+    margin-bottom: 24px;
+  }
+
+  .tpiq-home-heading {
+    font-size: 42px;
+    margin-bottom: 14px;
+  }
+
+  .tpiq-home-platform-label {
+    margin-bottom: 12px;
+  }
+
+  .tpiq-home-description {
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .tpiq-home-features {
+    margin-top: 22px;
+    margin-bottom: 18px;
+    gap: 12px;
+  }
+
+  .tpiq-home-feature-card {
+    min-height: 70px;
+    padding: 12px 14px;
+  }
+
+  .tpiq-home-feature-icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .tpiq-home-feature-content h3 {
+    font-size: 15px;
+    margin-bottom: 4px;
+  }
+
+  .tpiq-home-feature-content p {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .tpiq-home-login-intro {
+    margin-bottom: 28px;
+  }
+
+  .tpiq-home-footer {
+    padding-top: 6px;
+  }
+}
+
+/* =================================
+   RESPONSIVE DESIGN - TABLET
+================================= */
+
+@media (max-width: 900px) {
+
+  .tpiq-home-page {
+    grid-template-columns: 1fr;
+  }
+
+  .tpiq-home-left {
+    padding: 30px 35px;
+
+    border-right: none;
+    border-bottom: 1px solid #e2edf3;
+  }
+
+  .tpiq-home-header {
+    margin-bottom: 30px;
+  }
+
+  .tpiq-home-intro {
+    max-width: 650px;
+  }
+
+  .tpiq-home-features {
+    max-width: 650px;
+    margin-top: 25px;
+    margin-bottom: 20px;
+  }
+
+  .tpiq-home-right {
+    padding: 45px 30px;
+  }
+
+  .tpiq-home-login-card {
+    max-width: 480px;
+  }
+}
+
+/* =================================
+   RESPONSIVE DESIGN - MOBILE
+================================= */
+
+@media (max-width: 480px) {
+
+  .tpiq-home-left {
+    padding: 24px 20px;
+  }
+
+  .tpiq-home-logo {
+    width: 38px;
+    height: 38px;
+  }
+
+  .tpiq-home-brand-title {
+    font-size: 20px;
+  }
+
+  .tpiq-home-header {
+    margin-bottom: 26px;
+  }
+
+  .tpiq-home-platform-label {
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+
+  .tpiq-home-heading {
+    font-size: 35px;
+    letter-spacing: -1.2px;
+  }
+
+  .tpiq-home-description {
+    font-size: 14px;
+  }
+
+  .tpiq-home-features {
+    gap: 12px;
+  }
+
+  .tpiq-home-feature-card {
+    padding: 13px;
+    gap: 12px;
+  }
+
+  .tpiq-home-feature-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .tpiq-home-feature-content h3 {
+    font-size: 14px;
+  }
+
+  .tpiq-home-feature-content p {
+    font-size: 12px;
+  }
+
+  .tpiq-home-right {
+    padding: 35px 22px;
+  }
+
+  .tpiq-home-login-intro {
+    margin-bottom: 24px;
+  }
+
+  .tpiq-home-login-intro h2 {
+    font-size: 25px;
+  }
+
+  .tpiq-home-login-button {
+    min-height: 52px;
+    font-size: 15px;
+  }
+}
+
+/* =================================
+   REDUCED MOTION
+================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .tpiq-home-feature-card,
+  .tpiq-home-login-button,
+  .tpiq-home-form-group input {
+    transition: none;
+  }
+
+  .tpiq-home-feature-card:hover,
+  .tpiq-home-login-button:hover:not(:disabled) {
+    transform: none;
+  }
+}

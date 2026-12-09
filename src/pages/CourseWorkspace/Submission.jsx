@@ -12,6 +12,36 @@ import "./Submission.css";
 
 const MAX_SCORE = 10;
 
+// Send the Django session cookie with every assignment request.
+async function sessionFetch(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    credentials: "include",
+  });
+  if (response.status === 401) {
+    window.location.replace("/home.html");
+    throw new Error("Your session has expired. Please log in again.");
+  }
+  return response;
+}
+
+async function verifySession(apiBaseUrl) {
+  const response = await sessionFetch(`${apiBaseUrl}/me/`, { cache: "no-store" });
+  if (!response.ok) throw new Error(`Session verification failed (${response.status}).`);
+}
+
+async function getCsrfToken(apiBaseUrl) {
+  const response = await sessionFetch(`${apiBaseUrl}/csrf/`, {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) throw new Error("Unable to obtain CSRF token.");
+  const data = await response.json();
+  if (!data.csrfToken) throw new Error("CSRF token is missing.");
+  return data.csrfToken;
+}
+
+
 export const initialAssignments = [];
 
 function getExtension(name) {
@@ -160,7 +190,8 @@ function Submission({
     setLoadError("");
 
     try {
-      const response = await fetch(
+      await verifySession(apiBaseUrl);
+      const response = await sessionFetch(
         `${apiBaseUrl}/assignments/?courseId=${encodeURIComponent(courseId)}`,
         {
           headers: { Accept: "application/json" },
@@ -220,6 +251,10 @@ function Submission({
 
   useEffect(() => {
     let cancelled = false;
+    setAssignments([]);
+    setUi({});
+    setModalId(null);
+    setDraggingId(null);
 
     async function load() {
       setLoading(true);
@@ -232,7 +267,8 @@ function Submission({
       }
 
       try {
-        const response = await fetch(
+        await verifySession(apiBaseUrl);
+        const response = await sessionFetch(
           `${apiBaseUrl}/assignments/?courseId=${encodeURIComponent(courseId)}`,
           {
             headers: { Accept: "application/json" },
@@ -371,7 +407,7 @@ function Submission({
 
   // Check the database when the POST response is uncertain.
   const verifySubmission = async (assignment, fallbackFile) => {
-    const response = await fetch(
+    const response = await sessionFetch(
       `${apiBaseUrl}/assignments/?courseId=${encodeURIComponent(courseId)}`,
       {
         headers: { Accept: "application/json" },
@@ -393,9 +429,10 @@ function Submission({
       (item) => String(item.id) === String(assignment.id)
     );
 
-    if (!savedAssignment?.submission) {
-      return false;
-    }
+    if (!savedAssignment?.submission) return false;
+    const saved = normalizeSubmission(savedAssignment.submission);
+    if (!saved || saved.fileName !== fallbackFile?.name ||
+        saved.fileSize !== fallbackFile?.size) return false;
 
     return markAsSubmitted(
       assignment.id,
@@ -501,7 +538,7 @@ function Submission({
   const handleSubmit = async (assignment) => {
     const file = ui[assignment.id]?.file;
 
-    if (!file || ui[assignment.id]?.uploading) return;
+    if (!file || ui[assignment.id]?.uploading || getStatus(assignment, Date.now()) !== "Not submitted") return;
 
     patchUi(assignment.id, {
       uploading: true,
@@ -510,15 +547,17 @@ function Submission({
     });
 
     try {
+      const csrfToken = await getCsrfToken(apiBaseUrl);
       const formData = new FormData();
 
       formData.append("assignmentId", String(assignment.id));
       formData.append("file", file);
 
-      const response = await fetch(
+      const response = await sessionFetch(
         `${apiBaseUrl}/submissions/`,
         {
           method: "POST",
+          headers: { Accept: "application/json", "X-CSRFToken": csrfToken },
           body: formData,
         }
       );
@@ -584,6 +623,7 @@ function Submission({
       patchUi(assignment.id, {
         uploading: false,
         uploadFailed: true,
+        error: error.message || "Unable to upload assignment.",
       });
     }
   };

@@ -314,7 +314,41 @@ export default function MyLearning({
   onGoToCourses,
   onOpenWorkspace,
 }) {
+  const [currentUser, setCurrentUser] = useState(null);
+
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setLogoutError("");
+    try {
+      const csrf = await fetch(`${apiBaseUrl}/csrf/`, {
+        credentials: "include", cache: "no-store",
+      });
+      if (!csrf.ok) throw new Error("Unable to obtain CSRF token.");
+      const { csrfToken } = await csrf.json();
+      if (!csrfToken) throw new Error("Missing CSRF token.");
+      const response = await fetch(`${apiBaseUrl}/logout/`, {
+        method: "POST", credentials: "include",
+        headers: { "X-CSRFToken": csrfToken },
+      });
+      if (!response.ok) throw new Error("Logout failed. Please try again.");
+      setCurrentUser(null);
+      window.location.replace("/home.html");
+    } catch (error) {
+      setLogoutError(error.message || "Logout failed. Please try again.");
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
   const [enrolments, setEnrolments] = useState([]);
+
+  const initials = (currentUser?.name || [currentUser?.firstName, currentUser?.lastName].filter(Boolean).join(" ") || currentUser?.email || "")
+    .trim().split(/\s+/).filter(Boolean).slice(0, 2)
+    .map((part) => part[0].toUpperCase()).join("") || "…";
 
   const [loading, setLoading] = useState(true);
 
@@ -334,46 +368,51 @@ export default function MyLearning({
 
   useEffect(() => {
     let cancelled = false;
+    let controller;
 
     async function loadMyLearning() {
+      controller?.abort();
+      controller = new AbortController();
+      const signal = controller.signal;
+      const active = () => !cancelled && !signal.aborted;
+      const options = { credentials: "include", cache: "no-store", signal };
       setLoading(true);
       setError("");
+      setEnrolments([]);
+      setCurrentUser(null);
 
       try {
-        const response = await fetch(
-          `${apiBaseUrl}/enrolments/`
-        );
-
-        if (!response.ok) {
-          throw new Error(
-            `Unable to load My Learning (HTTP ${response.status}). Please try again.`
-          );
+        const profile = await fetch(`${apiBaseUrl}/me/`, options);
+        if (!active()) return;
+        if (profile.status === 401) {
+          window.location.replace("/home.html");
+          return;
         }
+        if (!profile.ok) throw new Error(`Unable to verify session (HTTP ${profile.status}).`);
+        const account = await profile.json();
+        if (!active()) return;
+        if (!account.success || !account.user) throw new Error("Invalid user response.");
+        setCurrentUser(account.user);
 
+        const response = await fetch(`${apiBaseUrl}/enrolments/`, options);
+        if (!active()) return;
+        if (response.status === 401) {
+          window.location.replace("/home.html");
+          return;
+        }
+        if (!response.ok) throw new Error(`Unable to load My Learning (HTTP ${response.status}). Please try again.`);
         const data = await response.json();
-
-        const records = Array.isArray(data)
-          ? data
-          : data.results || [];
-
-        if (!cancelled) {
-          setEnrolments(
-            records.map(normalizeEnrolment)
-          );
-        }
+        const records = Array.isArray(data) ? data : data.results;
+        if (!Array.isArray(records)) throw new Error("Invalid enrolment response.");
+        if (active()) setEnrolments(records.map(normalizeEnrolment));
       } catch (err) {
-        if (!cancelled) {
-          setError(
-            !navigator.onLine
-              ? "You're offline. Check your internet connection and try again."
-              : err.message ||
-                  "Unable to load your enrolled courses."
-          );
+        if (active()) {
+          setError(!navigator.onLine
+            ? "You're offline. Check your internet connection and try again."
+            : err.message || "Unable to load your enrolled courses.");
         }
       } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        if (active()) setLoading(false);
       }
     }
 
@@ -393,6 +432,7 @@ export default function MyLearning({
 
     return () => {
       cancelled = true;
+      controller?.abort();
 
       window.removeEventListener(
         "focus",
@@ -547,9 +587,10 @@ export default function MyLearning({
           <a
             href="#account"
             className="ml-account"
+            title={currentUser?.name || "My Account"}
           >
             <span className="ml-avatar">
-              MY
+              {initials}
             </span>
 
             <span className="ml-account-text">
@@ -560,6 +601,25 @@ export default function MyLearning({
               ›
             </span>
           </a>
+
+          <button
+            className="sidebar-logout-button"
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24"
+              fill="none" stroke="currentColor" strokeWidth="1.8"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M10 17l5-5-5-5" />
+              <path d="M15 12H3" />
+              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+            </svg>
+            <span>{loggingOut ? "Logging out…" : "Log out"}</span>
+          </button>
+          {logoutError && (
+            <p role="alert" style={{ color: "#fecaca", fontSize: 12, padding: "4px 12px" }}>{logoutError}</p>
+          )}
 
           <div className="ml-sidebar-footer">
             © 2026 TalentPath IQ

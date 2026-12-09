@@ -1,45 +1,93 @@
-"""Demo students for dev and QA, until sign-in (TPIQ-23) exists.
+"""
+Student identity management for TalentPath IQ.
 
-Every request normally runs as the single settings.DEMO_STUDENT_ID. When
-settings.DEMO_STUDENT_SWITCH is on (dev and QA only, never production), the
-browser may send an ``X-Demo-Student`` header naming one of the seeded demo
-students, and the request runs as that student instead.
+Authenticated Django users take priority over the
+legacy demo student switch.
 
-New views that need "the current student" must call current_student_id(request)
-rather than reading settings.DEMO_STUDENT_ID, so they work with the switch.
-
-Demo students are Django users in the "Demo students" group. A user's
-``username`` is their student ID (the value stored in ``student_id`` columns),
-so looking a student up by email is::
-
-    User.objects.get(email__iexact=email, groups__name=DEMO_GROUP).username
+The demo student switch is retained for development
+and QA compatibility only.
 """
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied
+
 
 DEMO_GROUP = "Demo students"
+
 HEADER = "X-Demo-Student"
 
 
+# =========================================================
+# GET ACTIVE DEMO STUDENTS
+# =========================================================
+
 def demo_students():
-    """Active demo students, ordered for display."""
+    """Return active demo students, ordered for display."""
+
     return (
         get_user_model()
-        .objects.filter(groups__name=DEMO_GROUP, is_active=True)
+        .objects.filter(
+            groups__name=DEMO_GROUP,
+            is_active=True
+        )
         .order_by("first_name", "last_name")
+        .distinct()
     )
 
 
-def current_student_id(request):
-    """The student this request acts as.
+# =========================================================
+# GET CURRENT STUDENT ID
+# =========================================================
 
-    Falls back to settings.DEMO_STUDENT_ID when the switch is off, the header is
-    missing, or it names someone who is not a demo student.
+def current_student_id(request):
     """
-    if settings.DEMO_STUDENT_SWITCH and request is not None:
-        requested = request.headers.get(HEADER, "").strip()
-        if requested and requested != settings.DEMO_STUDENT_ID:
-            if demo_students().filter(username=requested).exists():
+    Return the authenticated student's ID.
+
+    Authenticated users cannot be overridden by the
+    X-Demo-Student header.
+
+    Legacy demo identity is available only when DEBUG
+    and DEMO_STUDENT_SWITCH are explicitly enabled.
+    """
+
+    # 1. Prioritize the authenticated Django user.
+
+    if request is not None:
+
+        user = getattr(request, "user", None)
+
+        if (
+            user is not None
+            and user.is_authenticated
+            and user.is_active
+        ):
+            return user.username
+
+    # 2. Allow legacy demo mode only in development.
+
+    if (
+        settings.DEBUG
+        and getattr(settings, "DEMO_STUDENT_SWITCH", False)
+        and request is not None
+    ):
+
+        requested = request.headers.get(
+            HEADER, ""
+        ).strip()
+
+        if requested:
+
+            if demo_students().filter(
+                username=requested
+            ).exists():
+
                 return requested
-    return settings.DEMO_STUDENT_ID
+
+        return settings.DEMO_STUDENT_ID
+
+    # 3. Reject unauthenticated requests outside demo mode.
+
+    raise PermissionDenied(
+        "Authentication required. Please log in."
+    )
