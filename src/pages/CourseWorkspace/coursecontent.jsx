@@ -644,7 +644,6 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                     }
                   }
                 }}
-                onClick={() => setShowRatingSummary((value) => !value)}
                 aria-expanded={showRatingSummary}
               >
                 {showRatingSummary ? "Back to course" : "Lead View"}
@@ -734,9 +733,6 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
 
             {showRatingSummary ? (
               <section className="cc-ratings-standalone-page" aria-label="Ratings and feedback">
-                <div className="cc-ratings-page-breadcrumb">
-                  HOME <span>/</span> REPORTS <span>/</span> COURSES <span>/</span> {courseTitle}
-                </div>
                 <div className="cc-rating-summary" aria-label="Ratings and feedback summary">
                   {!currentUser?.canViewReports ? (
                     <p>Program Lead access required. <a href={`/#course-content/${courseId}/content`}>Back to course</a></p>
@@ -789,9 +785,6 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                     </>
                   )}
                 </div>
-                {ratingSummary?.count > 0 && (
-                  <div className="cc-ratings-empty-note"><strong>Empty state:</strong> a course with no ratings shows “No ratings yet”.</div>
-                )}
               </section>
             ) : loadState === "ready" && enrolment && courseInfo && (
             <>
