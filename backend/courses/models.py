@@ -311,7 +311,13 @@ class DiscussionPost(models.Model):
     author_name = models.CharField(max_length=100, default="Student")
     author_role = models.CharField(max_length=20, default="student")
     body = models.TextField(max_length=5000)
+    # Legacy filesystem field retained so existing attachment records remain readable.
+    # New discussion uploads are stored directly in PostgreSQL.
     attachment = models.FileField(upload_to="discussion/%Y/%m/", null=True, blank=True)
+    attachment_data = models.BinaryField(null=True, blank=True)
+    attachment_name = models.CharField(max_length=255, blank=True, default="")
+    attachment_content_type = models.CharField(max_length=100, blank=True, default="")
+    attachment_size = models.PositiveIntegerField(default=0)
     pinned = models.BooleanField(default=False)
     pinned_at = models.DateTimeField(null=True, blank=True)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="active")

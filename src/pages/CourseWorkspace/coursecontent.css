@@ -888,8 +888,30 @@
 .cc-your-rating span,.cc-rating-stars button,.cc-feedback-item>span { color:#f59e0b; font-size:20px; letter-spacing:1px; }
 .cc-your-rating i,.cc-feedback-item i { color:#cbd5e1; font-style:normal; }
 .cc-your-rating button { border:0; background:none; color:#2563eb; padding:0; font-weight:600; }
-.cc-rating-overlay { position:fixed; inset:0; z-index:1000; background:rgba(15,23,42,.48); display:flex; align-items:center; justify-content:center; padding:20px; }
-.cc-rating-dialog { width:min(576px,100%); background:#fff; border-radius:14px; padding:28px; box-shadow:0 24px 70px rgba(15,23,42,.25); }
+.cc-rating-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(15,23,42,.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cc-rating-dialog {
+  width: min(576px, 100%);
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 0 0 auto;
+  background: #fff;
+  border-radius: 14px;
+  padding: 28px;
+  box-shadow: 0 24px 70px rgba(15,23,42,.25);
+}
 .cc-rating-dialog h2 { margin:0 0 5px; font-size:21px; }
 .cc-rating-intro { margin:0 0 20px; color:#64748b; line-height:1.5; }
 .cc-rating-label { display:block; font-weight:700; margin:16px 0 9px; }
@@ -899,7 +921,18 @@
 .cc-rating-stars button { border:0; background:transparent; padding:0 2px; color:#cbd5e1; font-size:26px; }
 .cc-rating-stars button.active { color:#f59e0b; }
 .cc-rating-stars span { margin-left:14px; color:#64748b; }
-.cc-rating-dialog textarea { width:100%; resize:vertical; min-height:104px; border:1px solid #dbe3ef; border-radius:8px; padding:12px; font:inherit; color:#172b4d; }
+.cc-rating-dialog textarea {
+  width: 100%;
+  min-height: 104px;
+  max-height: min(30vh, 240px);
+  resize: vertical;
+  box-sizing: border-box;
+  border: 1px solid #dbe3ef;
+  border-radius: 8px;
+  padding: 12px;
+  font: inherit;
+  color: #172b4d;
+}
 .cc-rating-dialog textarea:focus { outline:2px solid #93c5fd; border-color:#2563eb; }
 .cc-rating-helper { display:flex; justify-content:space-between; gap:12px; margin-top:6px; color:#64748b; font-size:12px; }
 .cc-rating-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:22px; }
@@ -1409,4 +1442,12 @@
     left: 12px;
     padding: 12px 14px;
   }
+}
+
+
+/* Keep the rating dialog within short mobile and laptop viewports. */
+@media (max-height: 600px) {
+  .cc-rating-overlay { align-items: flex-start; padding: 12px; }
+  .cc-rating-dialog { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); padding: 20px; }
+  .cc-rating-dialog textarea { max-height: 24vh; }
 }

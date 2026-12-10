@@ -146,6 +146,12 @@ urlpatterns = [
     ),
 
     path(
+        "discussion/posts/<int:post_id>/attachment",
+        discussion_views.discussion_post_attachment,
+        name="discussion-post-attachment"
+    ),
+
+    path(
         "discussion/posts/<int:post_id>/<str:action>",
         discussion_views.discussion_post_detail,
         name="discussion-post-action"

@@ -318,9 +318,13 @@
   cursor: pointer;
 }
 
+.discussion-other-group-name:hover {
+  color: #245ef2 !important;
+  text-decoration: none !important;
+}
+
 .discussion-other-group-name:hover .discussion-group-name-text {
-  color: #245ef2;
-  text-decoration: underline;
+  text-decoration: none !important;
 }
 
 .discussion-group-name-text {
@@ -566,5 +570,49 @@
 }
 
 .discussion-composer-footer .discussion-attach-icon {
+  flex: 0 0 auto;
+}
+
+
+/* Both group lists use plain-text names; only the active group gets a blue fill. */
+.discussion-channel {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.discussion-channel.active {
+  background: #eaf1ff;
+}
+
+.discussion-other-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+}
+
+.discussion-other-group-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 4px 0 !important;
+  color: #24344d !important;
+}
+
+.discussion-other-group-count {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.discussion-other-group > button:last-child {
   flex: 0 0 auto;
 }
