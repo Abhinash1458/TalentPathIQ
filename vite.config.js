@@ -4,7 +4,7 @@ import { defineConfig } from 'vite'
 import { resolve } from 'node:path'
 
 const apiTarget =
-  process.env.VITE_API_TARGET || 'http://localhost:8002'
+  process.env.VITE_API_TARGET || 'http://127.0.0.1:8002'
 
 export default defineConfig({
   plugins: [react()],
