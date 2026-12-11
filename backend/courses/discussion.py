@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from django.http import HttpResponse, Http404
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, parser_classes, permission_classes
@@ -55,8 +56,15 @@ def _post_data(post, request, include_replies=False):
             "edited": bool(post.edited_at), "createdAt": post.created_at,
             "editedAt": post.edited_at, "replyCount": post.replies.count(),
             "isAuthor": post.author_id == _student(request), "canModerate": _is_trainer(request),
-            "attachmentUrl": request.build_absolute_uri(post.attachment.url) if post.attachment else None,
-            "attachmentName": post.attachment.name.rsplit("/", 1)[-1] if post.attachment else None}
+            "attachmentUrl": (
+                request.build_absolute_uri(f"/api/discussion/posts/{post.id}/attachment")
+                if post.attachment_data is not None
+                else request.build_absolute_uri(post.attachment.url) if post.attachment else None
+            ),
+            "attachmentName": (
+                post.attachment_name if post.attachment_data is not None
+                else post.attachment.name.rsplit("/", 1)[-1] if post.attachment else None
+            )}
     if include_replies:
         data["replies"] = [_post_data(reply, request) for reply in post.replies.order_by("created_at")]
     return data
@@ -205,15 +213,107 @@ def discussion_posts(request, course_id):
     uploaded = request.FILES.get("attachment")
     if uploaded:
         extension = uploaded.name.rsplit(".", 1)[-1].lower() if "." in uploaded.name else ""
-        if extension not in {"pdf", "png", "jpg", "jpeg", "zip"}:
+        allowed_content_types = {
+            "pdf": "application/pdf",
+            "png": "image/png",
+            "jpg": "image/jpeg",
+            "jpeg": "image/jpeg",
+            "zip": "application/zip",
+        }
+        if extension not in allowed_content_types:
             return Response({"detail": "Only PDF, PNG, JPG or ZIP files are allowed."}, status=400)
         if uploaded.size > 10 * 1024 * 1024:
             return Response({"detail": "Attachment must not exceed 10 MB."}, status=400)
+    attachment_values = {}
+    if uploaded:
+        # Store the complete file payload in PostgreSQL BYTEA, not on the container filesystem.
+        attachment_values = {
+            "attachment_data": uploaded.read(),
+            "attachment_name": uploaded.name[:255],
+            "attachment_content_type": allowed_content_types[extension],
+            "attachment_size": uploaded.size,
+        }
+
     post = DiscussionPost.objects.create(course_id=course_id, group=group, parent=parent,
         author_id=_student(request),
         author_name=request.user.get_full_name().strip() or "Student", body=body,
-        attachment=uploaded)
+        **attachment_values)
     return Response(_post_data(post, request), status=201)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def discussion_post_attachment(request, post_id):
+    """Serve a discussion attachment stored in PostgreSQL to authorized course members."""
+    post = DiscussionPost.objects.filter(pk=post_id).select_related("group").first()
+    if not post or not _enrolled(post.course_id, request):
+        return Response({"detail": "Attachment not found."}, status=404 if not post else 403)
+    if post.status != "active":
+        return Response({"detail": "This attachment is no longer available."}, status=404)
+    if post.group_id and not _group_member(post.group, request):
+        return Response({"detail": "Group membership required."}, status=403)
+
+    if post.attachment_data is not None:
+        payload = bytes(post.attachment_data)
+        filename = post.attachment_name or "discussion-attachment"
+
+        # Prefer the stored MIME type, but recover it from the filename when
+        # older records contain an empty or generic application/octet-stream type.
+        content_type = (post.attachment_content_type or "").strip().lower()
+        extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+        mime_by_extension = {
+            "png": "image/png",
+            "jpg": "image/jpeg",
+            "jpeg": "image/jpeg",
+            "pdf": "application/pdf",
+            "zip": "application/zip",
+        }
+        if not content_type or content_type == "application/octet-stream":
+            content_type = mime_by_extension.get(extension, "application/octet-stream")
+
+        response = HttpResponse(payload, content_type=content_type)
+        # Browsers preview PNG/JPEG/PDF when the response is explicitly inline.
+        # ZIP files remain downloads.
+        disposition = "inline" if content_type in {
+            "application/pdf", "image/png", "image/jpeg"
+        } else "attachment"
+        from django.utils.http import content_disposition_header
+        response["Content-Disposition"] = content_disposition_header(
+            disposition == "attachment", filename
+        )
+        response["Content-Length"] = str(len(payload))
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+    # Backward compatibility for posts created before PostgreSQL binary storage.
+    # FileResponse must also carry the correct MIME type and inline disposition;
+    # otherwise browsers may treat legacy image uploads as generic downloads.
+    if post.attachment:
+        import mimetypes
+        from django.http import FileResponse
+        from django.utils.http import content_disposition_header
+        filename = post.attachment.name.rsplit("/", 1)[-1]
+        content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+        try:
+            file_handle = post.attachment.open("rb")
+        except (FileNotFoundError, OSError):
+            raise Http404("Attachment file is unavailable.")
+        inline = content_type in {"application/pdf", "image/png", "image/jpeg"}
+        response = FileResponse(
+            file_handle,
+            as_attachment=False,
+            filename=filename,
+            content_type=content_type,
+        )
+        response["Content-Disposition"] = content_disposition_header(
+            not inline, filename
+        )
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+    return Response({"detail": "Attachment not found."}, status=404)
 
 
 @api_view(["PATCH", "DELETE", "POST"])

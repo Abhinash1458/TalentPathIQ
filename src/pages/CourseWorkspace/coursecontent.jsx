@@ -436,6 +436,22 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [ratingOpen, ratingSaving]);
 
+  // Prevent the course workspace behind the rating dialog from scrolling.
+  useEffect(() => {
+    if (!ratingOpen) return undefined;
+
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+    };
+  }, [ratingOpen]);
+
   useEffect(() => {
     document.title = courseInfo?.title
       ? `${courseInfo.title} | TalentPath IQ`
