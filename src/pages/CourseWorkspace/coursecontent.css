@@ -1465,7 +1465,7 @@
   .cc-reports-topbar { padding-right: 22px; padding-top: 64px; }
   .cc-ratings-standalone-page .cc-rating-summary-top { grid-template-columns: 1fr; }
   .cc-ratings-standalone-page .cc-feedback-controls strong { flex-basis: 100%; }
-
+}
 
 /* Keep the rating dialog within short mobile and laptop viewports. */
 @media (max-height: 600px) {
