@@ -1445,6 +1445,28 @@
 }
 
 
+/* TPIQ-61: compact Program Lead report layout */
+.cc-reports-topbar { min-height: 94px; padding-top: 18px; padding-bottom: 14px; gap: 14px; }
+.cc-reports-topbar .cc-breadcrumb { margin: 0; font-size: 12px; letter-spacing: .08em; }
+.cc-reports-topbar .cc-breadcrumb strong { font-size: inherit; letter-spacing: inherit; }
+.cc-reports-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; }
+.cc-reports-heading h1 { margin: 0; color: #172238; font-size: 17px; font-weight: 800; }
+.cc-reports-heading > span { color: #64748b; font-size: 13px; }
+.cc-ratings-standalone-page .cc-ratings-card-heading { margin-bottom: 20px; }
+.cc-ratings-standalone-page .cc-rating-summary-top { grid-template-columns: minmax(170px, 21%) minmax(0, 1fr); gap: 24px; padding-bottom: 20px; }
+.cc-ratings-standalone-page .cc-distribution { gap: 8px; }
+.cc-ratings-standalone-page .cc-feedback-controls { margin: 0; padding: 14px 0 8px; border-bottom: 0; gap: 8px; flex-wrap: wrap; }
+.cc-ratings-standalone-page .cc-feedback-controls strong { margin-right: auto; }
+.cc-ratings-standalone-page .cc-feedback-controls label { margin-left: 0; gap: 4px; }
+.cc-ratings-standalone-page .cc-feedback-controls select { padding: 4px 2px; }
+.cc-ratings-standalone-page .cc-feedback-item { padding: 6px 0; border: 0; }
+.cc-ratings-standalone-page .cc-ratings-no-comments { margin: 0; padding: 18px 0; }
+@media (max-width: 760px) {
+  .cc-reports-topbar { padding-right: 22px; padding-top: 64px; }
+  .cc-ratings-standalone-page .cc-rating-summary-top { grid-template-columns: 1fr; }
+  .cc-ratings-standalone-page .cc-feedback-controls strong { flex-basis: 100%; }
+
+
 /* Keep the rating dialog within short mobile and laptop viewports. */
 @media (max-height: 600px) {
   .cc-rating-overlay { align-items: flex-start; padding: 12px; }

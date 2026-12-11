@@ -603,7 +603,7 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
 
         {/* MAIN CONTENT */}
         <main className="cc-main">
-          <header className="cc-topbar">
+          <header className={`cc-topbar${showRatingSummary ? " cc-reports-topbar" : ""}`}>
             <button
               className="cc-mobile-menu"
               onClick={() => setSidebarOpen(true)}
@@ -612,16 +612,22 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
               <Menu size={22} />
             </button>
 
+            {showRatingSummary && currentUser?.canViewReports && (
+              <div className="cc-reports-heading">
+                <h1>Program Lead: view ratings &amp; feedback</h1>
+                <span>Program Lead and above only</span>
+              </div>
+            )}
             <nav className="cc-breadcrumb" aria-label="Breadcrumb">
               {showRatingSummary ? (
                 <>
                   <span className="cc-breadcrumb-item">HOME</span>
                   <span className="cc-breadcrumb-separator">/</span>
+                  <span className="cc-breadcrumb-item">REPORTS</span>
+                  <span className="cc-breadcrumb-separator">/</span>
                   <span className="cc-breadcrumb-item">COURSES</span>
                   <span className="cc-breadcrumb-separator">/</span>
-                  <span className="cc-breadcrumb-item">{courseTitle}</span>
-                  <span className="cc-breadcrumb-separator">/</span>
-                  <strong className="cc-breadcrumb-current">REPORTS</strong>
+                  <strong className="cc-breadcrumb-current" aria-current="page">{courseTitle || "Loading course…"}</strong>
                 </>
               ) : (
                 <>
@@ -750,7 +756,18 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
             {showRatingSummary ? (
               <section className="cc-ratings-standalone-page" aria-label="Ratings and feedback">
                 <div className="cc-rating-summary" aria-label="Ratings and feedback summary">
-                  {!currentUser?.canViewReports ? (
+                  {currentUser?.canViewReports && (
+                    <div className="cc-ratings-card-heading">
+                      <div>
+                        <h2>Ratings &amp; feedback</h2>
+                        <p>Visible to Program Lead and above · {courseTitle}</p>
+                      </div>
+                      <span className="cc-program-lead-badge">Program Lead view</span>
+                    </div>
+                  )}
+                  {loadState === "loading" ? (
+                    <p>Loading ratings…</p>
+                  ) : !currentUser?.canViewReports ? (
                     <p>Program Lead access required. <a href={`/#course-content/${courseId}/content`}>Back to course</a></p>
                   ) : !ratingSummary ? (
                     <p>{ratingError || "Loading ratings…"}</p>
@@ -776,12 +793,12 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                       </div>
                       <div className="cc-feedback-controls">
                         <strong>Recent feedback</strong>
-                        <label>Sort
+                        <label>Sort:
                           <select value={feedbackSort} onChange={(e) => { setFeedbackSort(e.target.value); setFeedbackPage(1); }}>
                             <option value="newest">Newest</option><option value="oldest">Oldest</option><option value="highest">Highest</option><option value="lowest">Lowest</option>
                           </select>
                         </label>
-                        <label>Filter
+                        <label>Filter:
                           <select value={feedbackStars} onChange={(e) => { setFeedbackStars(e.target.value); setFeedbackPage(1); }}>
                             <option value="">All stars</option>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} stars</option>)}
                           </select>
@@ -793,11 +810,11 @@ function CourseContent({ course = null, apiBaseUrl = "/api" }) {
                           <div><p>{item.comment}</p><small>{item.studentName || "Student"} {item.cohort && `· ${item.cohort}`} · {item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : ""} {item.edited ? "· edited" : ""}</small></div>
                         </article>
                       )) : <p className="cc-ratings-no-comments">No written feedback yet.</p>}
-                      <div className="cc-feedback-pagination">
+                      {feedbackTotalPages > 1 && <div className="cc-feedback-pagination">
                         <button type="button" disabled={feedbackPage <= 1} onClick={() => setFeedbackPage((p) => p - 1)}>Previous</button>
                         <span>Page {feedbackPage} of {feedbackTotalPages}</span>
                         <button type="button" disabled={feedbackPage >= feedbackTotalPages} onClick={() => setFeedbackPage((p) => p + 1)}>Next</button>
-                      </div>
+                      </div>}
                     </>
                   )}
                 </div>
