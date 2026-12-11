@@ -1,8 +1,9 @@
 from django.urls import reverse
+from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Course, Enrolment
+from .models import Course, Enrolment, DiscussionPost
 
 
 def make_course(**overrides):
@@ -533,6 +534,35 @@ class DiscussionMultiUserAccessTests(APITestCase):
             format="json", **self.as_student(ANANYA_ID),
         )
         self.assertEqual(posted.status_code, status.HTTP_201_CREATED, posted.data)
+
+    def test_discussion_attachment_is_stored_in_postgres_and_served_to_enrolled_student(self):
+        image_bytes = b"\\x89PNG\\r\\n\\x1a\\npostgres-media-test"
+        uploaded = SimpleUploadedFile(
+            "discussion-test.png",
+            image_bytes,
+            content_type="image/png",
+        )
+        created = self.client.post(
+            self.posts_url,
+            {"channel": "class", "body": "Attachment persistence test", "attachment": uploaded},
+            format="multipart",
+            **self.as_student(ARAV_ID),
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+
+        post = DiscussionPost.objects.get(pk=created.data["id"])
+        self.assertEqual(bytes(post.attachment_data), image_bytes)
+        self.assertEqual(post.attachment_name, "discussion-test.png")
+        self.assertEqual(post.attachment_size, len(image_bytes))
+        self.assertFalse(bool(post.attachment))
+
+        fetched = self.client.get(
+            f"/api/discussion/posts/{post.pk}/attachment",
+            **self.as_student(ARAV_ID),
+        )
+        self.assertEqual(fetched.status_code, status.HTTP_200_OK)
+        self.assertEqual(fetched.content, image_bytes)
+        self.assertEqual(fetched["Content-Type"], "image/png")
 
     def test_non_enrolled_student_gets_403_for_discussions(self):
         response = self.client.get(self.groups_url, **self.as_student(NEHA_ID))
