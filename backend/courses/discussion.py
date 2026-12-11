@@ -56,10 +56,13 @@ def _post_data(post, request, include_replies=False):
             "edited": bool(post.edited_at), "createdAt": post.created_at,
             "editedAt": post.edited_at, "replyCount": post.replies.count(),
             "isAuthor": post.author_id == _student(request), "canModerate": _is_trainer(request),
+            # Relative URL on purpose: the web app proxies /api to the backend, and the
+            # session cookie belongs to the web app's domain. An absolute URL would point
+            # at the backend host, where the browser sends no session cookie (403).
             "attachmentUrl": (
-                request.build_absolute_uri(f"/api/discussion/posts/{post.id}/attachment")
-                if post.attachment_data is not None
-                else request.build_absolute_uri(post.attachment.url) if post.attachment else None
+                f"/api/discussion/posts/{post.id}/attachment"
+                if post.attachment_data is not None or post.attachment
+                else None
             ),
             "attachmentName": (
                 post.attachment_name if post.attachment_data is not None

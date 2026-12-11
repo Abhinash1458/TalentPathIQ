@@ -556,6 +556,12 @@ class DiscussionMultiUserAccessTests(APITestCase):
         self.assertEqual(post.attachment_size, len(image_bytes))
         self.assertFalse(bool(post.attachment))
 
+        # The link must be relative so the browser requests it from the web app's
+        # domain (through the /api proxy), where the session cookie is sent.
+        self.assertEqual(
+            created.data["attachmentUrl"], f"/api/discussion/posts/{post.pk}/attachment"
+        )
+
         fetched = self.client.get(
             f"/api/discussion/posts/{post.pk}/attachment",
             **self.as_student(ARAV_ID),
