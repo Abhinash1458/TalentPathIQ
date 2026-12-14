@@ -42,6 +42,15 @@ def _group_data(group, request):
             "createdAt": group.created_at}
 
 
+def _legacy_attachment_available(post):
+    """Old uploads were saved as files on the backend's disk, which Railway wipes on
+    redeploy (no volume). Report whether the file is still there."""
+    try:
+        return post.attachment.storage.exists(post.attachment.name)
+    except Exception:
+        return False
+
+
 def _post_data(post, request, include_replies=False):
     if post.status == "removed":
         body = "This post was removed by a trainer."
@@ -49,6 +58,9 @@ def _post_data(post, request, include_replies=False):
         body = "This post was deleted."
     else:
         body = post.body
+    has_data = post.attachment_data is not None
+    legacy = bool(post.attachment) and not has_data
+    legacy_ok = legacy and _legacy_attachment_available(post)
     data = {"id": post.id, "courseId": post.course_id, "groupId": post.group_id,
             "parentId": post.parent_id, "authorId": post.author_id,
             "authorName": post.author_name, "authorRole": post.author_role,
@@ -60,10 +72,11 @@ def _post_data(post, request, include_replies=False):
             # session cookie belongs to the web app's domain. An absolute URL would point
             # at the backend host, where the browser sends no session cookie (403).
             "attachmentUrl": (
-                f"/api/discussion/posts/{post.id}/attachment"
-                if post.attachment_data is not None or post.attachment
-                else None
+                f"/api/discussion/posts/{post.id}/attachment" if has_data or legacy_ok else None
             ),
+            # True when the post had a file that no longer exists (lost from the disk),
+            # so the page can say so instead of linking to a 404.
+            "attachmentUnavailable": legacy and not legacy_ok,
             "attachmentName": (
                 post.attachment_name if post.attachment_data is not None
                 else post.attachment.name.rsplit("/", 1)[-1] if post.attachment else None
@@ -301,7 +314,13 @@ def discussion_post_attachment(request, post_id):
         try:
             file_handle = post.attachment.open("rb")
         except (FileNotFoundError, OSError):
-            raise Http404("Attachment file is unavailable.")
+            # The file was lost from the backend's disk; answer in JSON instead of
+            # Django's HTML 404 page.
+            return Response(
+                {"detail": "This attachment is no longer available. "
+                           "Please ask the author to upload it again."},
+                status=404,
+            )
         inline = content_type in {"application/pdf", "image/png", "image/jpeg"}
         response = FileResponse(
             file_handle,

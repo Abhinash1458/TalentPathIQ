@@ -570,6 +570,32 @@ class DiscussionMultiUserAccessTests(APITestCase):
         self.assertEqual(fetched.content, image_bytes)
         self.assertEqual(fetched["Content-Type"], "image/png")
 
+    def test_old_attachment_missing_from_disk_is_reported_not_linked(self):
+        # Posts made before attachments moved into PostgreSQL point at a file on the
+        # backend's disk. When that file is gone, the API must not hand out a link
+        # that ends in Django's 404 page.
+        created = self.client.post(
+            self.posts_url, {"channel": "class", "body": "Old upload"},
+            format="json", **self.as_student(ARAV_ID),
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        post = DiscussionPost.objects.get(pk=created.data["id"])
+        post.attachment.name = "discussion/2026/12/lost-file.png"
+        post.save(update_fields=["attachment"])
+
+        listed = self.client.get(self.posts_url, **self.as_student(ARAV_ID))
+        items = listed.data.get("results", listed.data) if isinstance(listed.data, dict) else listed.data
+        data = next(p for p in items if p["id"] == post.pk)
+        self.assertIsNone(data["attachmentUrl"])
+        self.assertTrue(data["attachmentUnavailable"])
+        self.assertEqual(data["attachmentName"], "lost-file.png")
+
+        fetched = self.client.get(
+            f"/api/discussion/posts/{post.pk}/attachment", **self.as_student(ARAV_ID)
+        )
+        self.assertEqual(fetched.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertIn("no longer available", fetched.data["detail"])
+
     def test_non_enrolled_student_gets_403_for_discussions(self):
         response = self.client.get(self.groups_url, **self.as_student(NEHA_ID))
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)

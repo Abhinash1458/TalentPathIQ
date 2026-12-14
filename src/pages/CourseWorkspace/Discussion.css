@@ -364,6 +364,20 @@
   font-size: 11px;
 }
 
+/* A file that was lost from the server: shown, but not clickable. */
+.discussion-attachment-missing,
+.discussion-attachment-missing:hover {
+  color: #64748b;
+  border-style: dashed;
+  border-color: #cbd5e1;
+  background: #f8fafc;
+  cursor: default;
+}
+
+.discussion-attachment-missing small {
+  color: #b45309;
+}
+
 .discussion-group-preview .discussion-preview-kicker {
   margin-bottom: 8px;
   color: #54709a;

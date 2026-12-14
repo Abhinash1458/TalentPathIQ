@@ -446,6 +446,12 @@ export default function Discussion({ courseId, apiBaseUrl = "/api" }) {
                     <span aria-hidden="true">📎</span><span>{post.attachmentName || "Open attachment"}</span><small>Open in new tab</small>
                   </a>
                 )}
+                {post.status === "active" && !post.attachmentUrl && post.attachmentUnavailable && (
+                  <div className="discussion-attachment-link discussion-attachment-missing" role="note">
+                    <span aria-hidden="true">📎</span><span>{post.attachmentName || "Attachment"}</span>
+                    <small>No longer available. Please upload it again.</small>
+                  </div>
+                )}
                 {editingPost === post.id ? (
                   <div className="discussion-edit">
                     <textarea value={editBody} onChange={(e) => setEditBody(e.target.value)} />
